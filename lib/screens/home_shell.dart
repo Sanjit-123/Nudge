@@ -294,7 +294,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
                         // "Tell Nudge..." Smart Assistant Command Bar + Nav
                         Container(
-                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                           decoration: BoxDecoration(
                             color: c.surface,
                             border: Border(
@@ -381,7 +381,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                       c,
                                     ),
                                   ),
-                                  const SizedBox(width: 4),
+                                  const SizedBox(width: 5),
                                   Expanded(
                                     child: _navItem(
                                       1,
@@ -391,7 +391,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                       badge: ctrl.openTodoCount,
                                     ),
                                   ),
-                                  const SizedBox(width: 4),
+                                  const SizedBox(width: 5),
                                   Expanded(
                                     child: _navItem(
                                       2,
@@ -401,7 +401,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                       badge: ctrl.pendingReminderCount,
                                     ),
                                   ),
-                                  const SizedBox(width: 4),
+                                  const SizedBox(width: 5),
                                   Expanded(
                                     child: _navItem(
                                       3,
@@ -411,13 +411,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                       badge: ctrl.activeAlarmCount,
                                     ),
                                   ),
-                                  const SizedBox(width: 4),
+                                  const SizedBox(width: 5),
                                   Expanded(
                                     child: _navItem(
                                       4,
-                                      Icons.emoji_emotions_outlined,
+                                      Icons.face_rounded,
                                       'Buddy',
                                       c,
+                                      useBlobIcon: true,
                                     ),
                                   ),
                                 ],
@@ -461,64 +462,113 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     String label,
     NudgeColors c, {
     int badge = 0,
+    bool useBlobIcon = false,
   }) {
     final selected = _tabIndex == idx;
+    final fg = selected ? const Color(0xFF151518) : c.inkMuted;
+
     return GestureDetector(
       onTap: () => setState(() => _tabIndex = idx),
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? c.butter : Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           border: selected
-              ? Border.all(color: c.border, width: 1.2)
-              : Border.all(color: Colors.transparent, width: 1.2),
+              ? Border.all(color: c.border, width: 1.4)
+              : Border.all(color: Colors.transparent, width: 1.4),
         ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 17,
-                color: selected ? const Color(0xFF151518) : c.inkMuted,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
-                  color: selected ? const Color(0xFF151518) : c.inkMuted,
-                ),
-              ),
-              if (badge > 0) ...[
-                const SizedBox(width: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected ? const Color(0xFF151518) : c.surfaceMuted,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Text(
-                    '$badge',
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                      color: selected ? Colors.white : c.ink,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                if (useBlobIcon)
+                  Container(
+                    width: 24,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: fg,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(11),
+                        bottom: Radius.circular(7),
+                      ),
+                    ),
+                    child: Center(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 4,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: selected ? c.butter : c.surface,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Container(
+                            width: 4,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: selected ? c.butter : c.surface,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  Icon(icon, size: 23, color: fg),
+                if (badge > 0)
+                  Positioned(
+                    right: -9,
+                    top: -5,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? const Color(0xFF151518)
+                            : c.coral,
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(
+                          color: selected ? c.butter : c.surface,
+                          width: 1,
+                        ),
+                      ),
+                      child: Text(
+                        '$badge',
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
                   ),
-                ),
               ],
-            ],
-          ),
+            ),
+            const SizedBox(height: 3),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+                  color: fg,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
