@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import '../models/nudge_models.dart';
+import '../services/sound_service.dart';
 import '../state/nudge_controller.dart';
 import '../theme/nudge_theme.dart';
 import 'mascot_widget.dart';
@@ -109,6 +110,7 @@ class _SlimeSandboxState extends State<SlimeSandbox>
       }
       if (hitWall && _vel.distance > 180) {
         _pokeCtrl.forward(from: 0);
+        SoundService.instance.play(SoundEffect.slime, volume: 0.55);
         _spawnBurst(
           Offset(_arenaSize.width / 2, _arenaSize.height / 2) + _pos,
           'BOING!',

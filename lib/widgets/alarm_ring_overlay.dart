@@ -43,7 +43,6 @@ class _AlarmRingOverlayState extends State<AlarmRingOverlay>
 
     _buzzTimer = Timer.periodic(const Duration(milliseconds: 1400), (_) {
       HapticFeedback.heavyImpact();
-      SystemSound.play(SystemSoundType.alert);
     });
   }
 

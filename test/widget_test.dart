@@ -5,6 +5,7 @@ import 'package:nudge_app/models/nudge_models.dart';
 import 'package:nudge_app/screens/slime_playground_page.dart';
 import 'package:nudge_app/services/command_parser.dart';
 import 'package:nudge_app/services/home_widget_service.dart';
+import 'package:nudge_app/services/sound_service.dart';
 import 'package:nudge_app/state/nudge_controller.dart';
 import 'package:nudge_app/widgets/slime_sandbox.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,6 +29,21 @@ void main() {
     expect(todo.priority, TodoPriority.high);
   });
 
+  test('SoundService synthesizes valid PCM WAV audio for alarms, chimes, and toys', () {
+    for (final effect in [
+      SoundEffect.alarmMeltdown,
+      SoundEffect.reminder,
+      SoundEffect.punch,
+      SoundEffect.slime,
+      SoundEffect.laugh,
+    ]) {
+      final wav = SoundService.instance.synthesizeBytes(effect);
+      expect(wav.length, greaterThan(44));
+      expect(String.fromCharCodes(wav.sublist(0, 4)), 'RIFF');
+      expect(String.fromCharCodes(wav.sublist(8, 12)), 'WAVE');
+    }
+  });
+
   testWidgets('NudgeApp renders cleanly on phone viewport and handles interactions', (
     WidgetTester tester,
   ) async {
@@ -37,6 +53,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     HomeWidgetService.disableForTest = true;
+    SoundService.disableForTest = true;
     SharedPreferences.setMockInitialValues({});
     final controller = NudgeController();
     await controller.init();
@@ -73,6 +90,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('SETTINGS'), findsOneWidget);
+    expect(find.text('Sound Effects'), findsOneWidget);
     expect(find.text('Automated Suggestions'), findsOneWidget);
     expect(find.text('Sequential Interval Reminders'), findsOneWidget);
 

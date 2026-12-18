@@ -77,6 +77,16 @@ class _SettingsSheet extends StatelessWidget {
                   const SizedBox(height: 10),
 
                   _SettingToggleCard(
+                    title: 'Sound Effects',
+                    subtitle:
+                        'Alarms, reminder chimes, and squishy slime toy audio.',
+                    value: controller.soundEnabled,
+                    onChanged: controller.setSoundEnabled,
+                    accent: c.butter,
+                  ),
+                  const SizedBox(height: 10),
+
+                  _SettingToggleCard(
                     title: 'Automated Suggestions',
                     subtitle:
                         'Quick nudge chips, command-bar hints, and live typing suggestions.',

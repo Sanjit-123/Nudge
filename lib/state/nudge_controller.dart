@@ -8,6 +8,7 @@ import '../services/command_parser.dart';
 import '../services/home_widget_service.dart';
 import '../services/notification_service.dart';
 import '../services/nudge_humor.dart';
+import '../services/sound_service.dart';
 
 class NudgeController extends ChangeNotifier {
   static const _kTodosKey = 'nudge_todos_v1';
@@ -20,6 +21,7 @@ class NudgeController extends ChangeNotifier {
   static const _kSequentialEnabledKey = 'nudge_seq_reminders_v1';
   static const _kSequentialIntervalKey = 'nudge_seq_interval_v1';
   static const _kMascotSassKey = 'nudge_mascot_sass_v1';
+  static const _kSoundEnabledKey = 'nudge_sound_enabled_v1';
 
   static const List<String> sequentialTemplates = [
     'Hydrate — drink a glass of water',
@@ -38,6 +40,7 @@ class NudgeController extends ChangeNotifier {
   bool _sequentialRemindersEnabled = true;
   int _sequentialIntervalMinutes = 30;
   bool _mascotSassEnabled = true;
+  bool _soundEnabled = true;
   bool _isLoaded = false;
   int _totalSnoozes = 0;
   int _consecutivePokes = 0;
@@ -70,6 +73,7 @@ class NudgeController extends ChangeNotifier {
   bool get sequentialRemindersEnabled => _sequentialRemindersEnabled;
   int get sequentialIntervalMinutes => _sequentialIntervalMinutes;
   bool get mascotSassEnabled => _mascotSassEnabled;
+  bool get soundEnabled => _soundEnabled;
   bool get isLoaded => _isLoaded;
   int get totalSnoozes => _totalSnoozes;
   int get confettiTick => _confettiTick;
@@ -113,6 +117,8 @@ class NudgeController extends ChangeNotifier {
         prefs.getBool(_kSequentialEnabledKey) ?? true;
     _sequentialIntervalMinutes = prefs.getInt(_kSequentialIntervalKey) ?? 30;
     _mascotSassEnabled = prefs.getBool(_kMascotSassKey) ?? true;
+    _soundEnabled = prefs.getBool(_kSoundEnabledKey) ?? true;
+    SoundService.instance.enabled = _soundEnabled;
     _totalSnoozes = prefs.getInt(_kSnoozesKey) ?? 0;
 
     final seeded = prefs.getBool(_kSeededKey) ?? false;
@@ -247,6 +253,7 @@ class NudgeController extends ChangeNotifier {
     );
     await prefs.setInt(_kSequentialIntervalKey, _sequentialIntervalMinutes);
     await prefs.setBool(_kMascotSassKey, _mascotSassEnabled);
+    await prefs.setBool(_kSoundEnabledKey, _soundEnabled);
     await prefs.setInt(_kSnoozesKey, _totalSnoozes);
     _syncAndroidWidget();
   }
@@ -343,6 +350,18 @@ class NudgeController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setSoundEnabled(bool enabled) {
+    _soundEnabled = enabled;
+    SoundService.instance.enabled = enabled;
+    if (!enabled) {
+      SoundService.instance.stopAlarmLoop();
+    } else {
+      SoundService.instance.play(SoundEffect.boop);
+    }
+    _persistAll();
+    notifyListeners();
+  }
+
   void _startTicker() {
     _clockTimer?.cancel();
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -390,6 +409,7 @@ class NudgeController extends ChangeNotifier {
           title: 'Nudge Reminder',
           body: rem.title,
         );
+        SoundService.instance.play(SoundEffect.reminder);
         HapticFeedback.mediumImpact();
         changed = true;
       }
@@ -459,6 +479,7 @@ class NudgeController extends ChangeNotifier {
 
   void pokeMascot() {
     HapticFeedback.lightImpact();
+    SoundService.instance.play(SoundEffect.boop);
     _consecutivePokes++;
     _pokeResetTimer?.cancel();
     _pokeResetTimer = Timer(const Duration(seconds: 5), () {
@@ -479,6 +500,7 @@ class NudgeController extends ChangeNotifier {
 
   void doubleTapMascot() {
     HapticFeedback.mediumImpact();
+    SoundService.instance.play(SoundEffect.flip);
     _setTemporaryMood(
       MascotMood.poked,
       NudgeHumor.onDoubleTap(),
@@ -488,6 +510,7 @@ class NudgeController extends ChangeNotifier {
 
   void tickleMascot() {
     HapticFeedback.selectionClick();
+    SoundService.instance.play(SoundEffect.laugh);
     _setTemporaryMood(
       MascotMood.tickled,
       NudgeHumor.onTickle(),
@@ -497,6 +520,7 @@ class NudgeController extends ChangeNotifier {
 
   void squishReleaseMascot() {
     HapticFeedback.lightImpact();
+    SoundService.instance.play(SoundEffect.slime);
     _setTemporaryMood(
       MascotMood.poked,
       NudgeHumor.onSquishRelease(),
@@ -509,6 +533,7 @@ class NudgeController extends ChangeNotifier {
     _buddyEmoteTick++;
     switch (action) {
       case 'coffee':
+        SoundService.instance.play(SoundEffect.coffee);
         _lastEmoteSymbol = '☕';
         _buddyBond = (_buddyBond + 4).clamp(0, 100);
         _setTemporaryMood(
@@ -518,6 +543,7 @@ class NudgeController extends ChangeNotifier {
         );
         break;
       case 'snack':
+        SoundService.instance.play(SoundEffect.cookie);
         _lastEmoteSymbol = '🍪';
         _buddyBond = (_buddyBond + 6).clamp(0, 100);
         _setTemporaryMood(
@@ -527,6 +553,7 @@ class NudgeController extends ChangeNotifier {
         );
         break;
       case 'pat':
+        SoundService.instance.play(SoundEffect.scratch);
         _lastEmoteSymbol = '♥';
         _buddyBond = (_buddyBond + 5).clamp(0, 100);
         _setTemporaryMood(
@@ -541,6 +568,7 @@ class NudgeController extends ChangeNotifier {
         tickleMascot();
         break;
       case 'flip':
+        SoundService.instance.play(SoundEffect.flip);
         _lastEmoteSymbol = '✨';
         _buddyFlipTick++;
         _confettiTick++;
@@ -556,6 +584,7 @@ class NudgeController extends ChangeNotifier {
         pokeMascot();
         break;
       case 'nap':
+        SoundService.instance.play(SoundEffect.snooze);
         _lastEmoteSymbol = '💤';
         _setTemporaryMood(
           MascotMood.sleeping,
@@ -564,6 +593,7 @@ class NudgeController extends ChangeNotifier {
         );
         break;
       case 'melt':
+        SoundService.instance.play(SoundEffect.slime);
         _lastEmoteSymbol = '🫠';
         _setTemporaryMood(
           MascotMood.dramatic,
@@ -573,6 +603,7 @@ class NudgeController extends ChangeNotifier {
         break;
       case 'punch':
         HapticFeedback.heavyImpact();
+        SoundService.instance.play(SoundEffect.punch);
         _buddyPunchTick++;
         _annoyance = (_annoyance + 25).clamp(0, 100);
         _buddyBond = (_buddyBond - 4).clamp(0, 100);
@@ -588,6 +619,7 @@ class NudgeController extends ChangeNotifier {
         break;
       case 'scratch':
         HapticFeedback.selectionClick();
+        SoundService.instance.play(SoundEffect.scratch);
         _annoyance = (_annoyance - 15).clamp(0, 100);
         _buddyBond = (_buddyBond + 5).clamp(0, 100);
         _lastEmoteSymbol = '🐾';
@@ -599,6 +631,7 @@ class NudgeController extends ChangeNotifier {
         break;
       case 'nag':
         HapticFeedback.mediumImpact();
+        SoundService.instance.play(SoundEffect.nag);
         _annoyance = (_annoyance + 20).clamp(0, 100);
         _lastEmoteSymbol = '💢';
         _setTemporaryMood(
@@ -608,6 +641,7 @@ class NudgeController extends ChangeNotifier {
         );
         break;
       case 'slime':
+        SoundService.instance.play(SoundEffect.slime);
         _annoyance = (_annoyance - 8).clamp(0, 100);
         _buddyBond = (_buddyBond + 3).clamp(0, 100);
         _lastEmoteSymbol = '🫧';
@@ -619,6 +653,7 @@ class NudgeController extends ChangeNotifier {
         break;
       case 'ice':
         HapticFeedback.lightImpact();
+        SoundService.instance.play(SoundEffect.ice);
         _annoyance = (_annoyance - 40).clamp(0, 100);
         _buddyBond = (_buddyBond + 2).clamp(0, 100);
         _lastEmoteSymbol = '🧊';
@@ -630,6 +665,7 @@ class NudgeController extends ChangeNotifier {
         break;
       case 'fling':
         HapticFeedback.mediumImpact();
+        SoundService.instance.play(SoundEffect.flip);
         _annoyance = (_annoyance + 10).clamp(0, 100);
         _lastEmoteSymbol = '💫';
         _setTemporaryMood(
@@ -655,6 +691,7 @@ class NudgeController extends ChangeNotifier {
       _annoyance = (_annoyance - 20).clamp(0, 100);
       _buddyBond = (_buddyBond + 7).clamp(0, 100);
       _lastEmoteSymbol = '♥';
+      SoundService.instance.play(SoundEffect.scratch);
       _setTemporaryMood(
         MascotMood.love,
         'Wait—"$text"?! Stop, I am blushing in monochrome!',
@@ -670,6 +707,7 @@ class NudgeController extends ChangeNotifier {
       _annoyance = (_annoyance - 15).clamp(0, 100);
       _buddyBond = (_buddyBond + 5).clamp(0, 100);
       _lastEmoteSymbol = '😂';
+      SoundService.instance.play(SoundEffect.laugh);
       _setTemporaryMood(
         MascotMood.laugh,
         'Hahahaha! Finally, someone appreciates top-tier humor.',
@@ -687,6 +725,7 @@ class NudgeController extends ChangeNotifier {
         lower.contains('why')) {
       _annoyance = (_annoyance + 28).clamp(0, 100);
       _lastEmoteSymbol = '💢';
+      SoundService.instance.play(SoundEffect.nag);
       _setTemporaryMood(
         _annoyance >= 60 ? MascotMood.angry : MascotMood.judging,
         '"$text"?! Excuse you—I am trying my best on 2KB of RAM!',
@@ -698,6 +737,7 @@ class NudgeController extends ChangeNotifier {
     // Default playful nag reply
     _annoyance = (_annoyance + 14).clamp(0, 100);
     _lastEmoteSymbol = '💬';
+    SoundService.instance.play(SoundEffect.boop);
     _setTemporaryMood(
       _annoyance >= 65 ? MascotMood.angry : MascotMood.judging,
       'You said "$text". Noted. Still judging you.',
@@ -711,11 +751,23 @@ class NudgeController extends ChangeNotifier {
     _buddyEmoteTick++;
     if (emoteMood == MascotMood.angry) {
       _annoyance = (_annoyance + 25).clamp(0, 100);
+      SoundService.instance.play(SoundEffect.nag);
     } else if (emoteMood == MascotMood.happy ||
         emoteMood == MascotMood.laugh ||
         emoteMood == MascotMood.love) {
       _annoyance = (_annoyance - 20).clamp(0, 100);
       _buddyBond = (_buddyBond + 3).clamp(0, 100);
+      SoundService.instance.play(
+        emoteMood == MascotMood.laugh ? SoundEffect.laugh : SoundEffect.scratch,
+      );
+    } else if (emoteMood == MascotMood.dizzy) {
+      SoundService.instance.play(SoundEffect.punch);
+    } else if (emoteMood == MascotMood.hyper) {
+      SoundService.instance.play(SoundEffect.coffee);
+    } else if (emoteMood == MascotMood.celebrate) {
+      SoundService.instance.play(SoundEffect.taskDone);
+    } else {
+      SoundService.instance.play(SoundEffect.boop);
     }
     _setTemporaryMood(
       emoteMood,
@@ -822,6 +874,7 @@ class NudgeController extends ChangeNotifier {
 
     if (nextDone) {
       HapticFeedback.mediumImpact();
+      SoundService.instance.play(SoundEffect.taskDone);
       _confettiTick++;
       _setTemporaryMood(
         MascotMood.celebrate,
@@ -829,6 +882,7 @@ class NudgeController extends ChangeNotifier {
       );
     } else {
       HapticFeedback.selectionClick();
+      SoundService.instance.play(SoundEffect.boop);
       _setTemporaryMood(MascotMood.judging, NudgeHumor.onTodoUnchecked());
     }
     _persistAll();
@@ -889,6 +943,7 @@ class NudgeController extends ChangeNotifier {
     }
     NotificationService.instance.cancelReminder(id);
     HapticFeedback.mediumImpact();
+    SoundService.instance.play(SoundEffect.taskDone);
     _confettiTick++;
 
     if (rem.isSequential && _sequentialRemindersEnabled) {
@@ -939,6 +994,7 @@ class NudgeController extends ChangeNotifier {
 
     NotificationService.instance.scheduleReminder(updated);
     HapticFeedback.selectionClick();
+    SoundService.instance.play(SoundEffect.snooze);
     _setTemporaryMood(
       nextCount >= 3 ? MascotMood.dramatic : MascotMood.judging,
       NudgeHumor.onReminderSnoozed(nextCount),
@@ -1028,6 +1084,7 @@ class NudgeController extends ChangeNotifier {
     _mood = MascotMood.alarm;
     _speech = NudgeHumor.alarmRingLine(alarm, 0);
     HapticFeedback.heavyImpact();
+    SoundService.instance.startAlarmLoop(alarm.roastLevel);
     notifyListeners();
   }
 
@@ -1050,6 +1107,7 @@ class NudgeController extends ChangeNotifier {
     _ringingSnoozeCount++;
     _totalSnoozes++;
     HapticFeedback.mediumImpact();
+    SoundService.instance.play(SoundEffect.snooze);
 
     if (kDebugMode) {
       // Keep UI instant & reactive.
@@ -1067,6 +1125,8 @@ class NudgeController extends ChangeNotifier {
     _totalSnoozes++;
     _ringingAlarm = null;
     _ringingSnoozeCount = 0;
+    SoundService.instance.stopAlarmLoop();
+    SoundService.instance.play(SoundEffect.snooze);
 
     addReminder(
       'Snoozed: ${alarm.label}',
@@ -1095,6 +1155,8 @@ class NudgeController extends ChangeNotifier {
     }
 
     HapticFeedback.heavyImpact();
+    SoundService.instance.stopAlarmLoop();
+    SoundService.instance.play(SoundEffect.taskDone);
     _confettiTick++;
     _setTemporaryMood(
       MascotMood.celebrate,

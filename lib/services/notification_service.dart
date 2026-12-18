@@ -65,7 +65,7 @@ class NotificationService {
   int _stableId(String rawId) => rawId.hashCode & 0x7fffffff;
 
   NotificationDetails _details({required bool isAlarm}) {
-    final channelId = isAlarm ? 'nudge_alarms' : 'nudge_reminders';
+    final channelId = isAlarm ? 'nudge_alarms_v2' : 'nudge_reminders_v2';
     final channelName = isAlarm ? 'Nudge Alarms' : 'Nudge Reminders';
     final channelDesc = isAlarm
         ? 'Dramatic alarm wakeups from Nudge'
@@ -82,6 +82,9 @@ class NotificationService {
             isAlarm ? AndroidNotificationCategory.alarm : AndroidNotificationCategory.reminder,
         fullScreenIntent: isAlarm,
         playSound: true,
+        sound: RawResourceAndroidNotificationSound(
+          isAlarm ? 'nudge_alarm' : 'nudge_chime',
+        ),
         enableVibration: true,
       ),
       iOS: DarwinNotificationDetails(
