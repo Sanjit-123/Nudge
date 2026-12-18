@@ -1,0 +1,49 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M50,24 L47,11"
+        android:strokeWidth="3"
+        android:strokeColor="#1E1E22"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M47,9 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0"
+        android:fillColor="#FFE566"
+        android:strokeWidth="2.5"
+        android:strokeColor="#1E1E22" />
+    <!-- Hands on hips -->
+    <path
+        android:pathData="M21,55 L11,62 L21,70 M79,55 L89,62 L79,70"
+        android:strokeWidth="4"
+        android:strokeColor="#1E1E22"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M21,72 C14,50 22,24 50,24 C78,24 86,50 79,72 Q77,84 50,84 Q23,84 21,72 Z"
+        android:fillColor="#1A1A1F"
+        android:strokeWidth="2.5"
+        android:strokeColor="#1E1E22" />
+    <!-- Half-lidded side-eye -->
+    <path
+        android:pathData="M32,49 A5,5 0 0,0 42,49 Z"
+        android:fillColor="#FDFCF8" />
+    <path
+        android:pathData="M58,49 A5,5 0 0,0 68,49 Z"
+        android:fillColor="#FDFCF8" />
+    <path
+        android:pathData="M32,49 L42,49 M58,49 L68,49"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FDFCF8"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M56,42 L68,38"
+        android:strokeWidth="2.5"
+        android:strokeColor="#FDFCF8"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M43,64 L57,61"
+        android:strokeWidth="3"
+        android:strokeColor="#FDFCF8"
+        android:strokeLineCap="round" />
+</vector>

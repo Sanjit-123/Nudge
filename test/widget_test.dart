@@ -1,0 +1,168 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nudge_app/main.dart';
+import 'package:nudge_app/models/nudge_models.dart';
+import 'package:nudge_app/screens/slime_playground_page.dart';
+import 'package:nudge_app/services/command_parser.dart';
+import 'package:nudge_app/services/home_widget_service.dart';
+import 'package:nudge_app/state/nudge_controller.dart';
+import 'package:nudge_app/widgets/slime_sandbox.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  test('CommandParser detects alarms, reminders, and high-priority todos', () {
+    final alarm = CommandParser.parse('alarm 7:30 am wake up');
+    expect(alarm.type, ParsedIntentType.alarm);
+    expect(alarm.hour, 7);
+    expect(alarm.minute, 30);
+    expect(alarm.title, 'Wake up');
+
+    final reminder = CommandParser.parse('remind me in 15 mins stretch');
+    expect(reminder.type, ParsedIntentType.reminder);
+    expect(reminder.title, 'Stretch');
+    expect(reminder.scheduledAt, isNotNull);
+
+    final todo = CommandParser.parse('Buy oat milk !high');
+    expect(todo.type, ParsedIntentType.todo);
+    expect(todo.title, 'Buy oat milk');
+    expect(todo.priority, TodoPriority.high);
+  });
+
+  testWidgets('NudgeApp renders cleanly on phone viewport and handles interactions', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    HomeWidgetService.disableForTest = true;
+    SharedPreferences.setMockInitialValues({});
+    final controller = NudgeController();
+    await controller.init();
+
+    await tester.pumpWidget(NudgeApp(controller: controller));
+    await tester.pump();
+
+    expect(find.text('NUDGE.'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('To-Do'), findsOneWidget);
+    expect(find.text('Nudges'), findsOneWidget);
+    expect(find.text('Alarms'), findsOneWidget);
+
+    // Poke mascot (wait past double-tap disambiguation window)
+    await tester.tap(find.text('TAP ME'));
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(controller.mood, MascotMood.poked);
+
+    // Tickle mascot
+    controller.tickleMascot();
+    await tester.pump();
+    expect(controller.mood, MascotMood.tickled);
+
+    // Live typing reaction
+    controller.onCommandTyping('alarm 6:30am');
+    await tester.pump();
+    expect(controller.mood, MascotMood.listening);
+
+    // Sequential basic reminders seeded cleanly
+    expect(controller.reminders.where((r) => r.isSequential).length, 5);
+
+    // Open Settings and disable Automated Suggestions
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('SETTINGS'), findsOneWidget);
+    expect(find.text('Automated Suggestions'), findsOneWidget);
+    expect(find.text('Sequential Interval Reminders'), findsOneWidget);
+
+    await tester.tap(find.text('Automated Suggestions'));
+    await tester.pump();
+    expect(controller.autoSuggestionsEnabled, isFalse);
+
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Add task, reminder, or alarm...'), findsOneWidget);
+
+    // Open Android Home Widgets preview sheet
+    await tester.tap(find.byTooltip('Android Home Widgets'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('ANDROID HOME WIDGETS'), findsOneWidget);
+    expect(find.text('4×2 ASSISTANT WIDGET'), findsOneWidget);
+    expect(find.text('2×2 COMPACT WIDGET'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Switch to Buddy playground tab & test cute emotes + separate Playground Page
+    await tester.tap(find.text('Buddy'));
+    await tester.pump();
+    expect(find.text('CUTE EMOTES'), findsOneWidget);
+
+    await tester.tap(find.text('Love'));
+    await tester.pump();
+    expect(controller.mood, MascotMood.love);
+
+    await tester.tap(find.text('Open Full Slime & Toy Playground Page'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.text('SLIME PLAYGROUND'), findsOneWidget);
+
+    // Switch hand mode to Strike and punch the character directly
+    await tester.tap(find.text('🥊 Strike'));
+    await tester.pump();
+    final arenaCenter =
+        tester.getTopLeft(find.byType(SlimeSandbox)) + const Offset(150, 140);
+    await tester.tapAt(arenaCenter);
+    await tester.pump();
+    expect(controller.mood, anyOf(MascotMood.dizzy, MascotMood.angry));
+
+    // Switch hand mode to Scratch and rub across the character
+    await tester.tap(find.text('🐾 Scratch'));
+    await tester.pump();
+    await tester.timedDragFrom(
+      arenaCenter,
+      const Offset(120, 0),
+      const Duration(milliseconds: 200),
+    );
+    await tester.pump();
+    expect(controller.mood, MascotMood.happy);
+
+    // Talk / compliment directly to Nudge
+    final playgroundScrollable = find
+        .descendant(
+          of: find.byType(SlimePlaygroundPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.drag(playgroundScrollable, const Offset(0, -260));
+    await tester.pump();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Say or nag something to Nudge...'),
+      'you are cute',
+    );
+    await tester.tap(find.text('Say'));
+    await tester.pump();
+    expect(controller.mood, MascotMood.love);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    // Trigger ringing alarm overlay
+    controller.triggerDemoAlarm();
+    await tester.pump();
+    expect(find.text('I AM AWAKE (STOP YELLING)'), findsOneWidget);
+
+    // Dismiss ringing alarm
+    await tester.tap(find.text('I AM AWAKE (STOP YELLING)'));
+    await tester.pump();
+    expect(controller.mood, MascotMood.celebrate);
+
+    controller.dispose();
+  });
+}
