@@ -224,60 +224,104 @@ class NudgeController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _syncSeededItemsForLanguage() {
-    final ta = _language == AppLanguage.ta;
-    const seedTodoEn = {
-      'seed_t1': 'Drink actual water (not iced coffee)',
-      'seed_t2': 'Reply to that message from 3 days ago',
-      'seed_t3': 'Tap me (the blob) to test my patience',
-    };
-    const seedTodoTa = {
-      'seed_t1': 'நிஜமாவே தண்ணீர் குடி (ஐஸ் காபி இல்ல)',
-      'seed_t2': '3 நாளா பாக்கி இருக்குற அந்த மெசேஜுக்கு ரிப்ளை பண்ணு',
-      'seed_t3': 'என்னை (பிளாப்) தட்டி என் பொறுமையைச் சோதிச்சுப் பார்',
-    };
+  static const Map<String, String> _knownEnToTa = {
+    // Seeded & preset todos
+    'Drink actual water (not iced coffee)':
+        'நிஜமாவே தண்ணீர் குடி (ஐஸ் காபி இல்ல)',
+    'Reply to that message from 3 days ago':
+        '3 நாளா பாக்கி இருக்குற அந்த மெசேஜுக்கு ரிப்ளை பண்ணு',
+    'Tap me (the blob) to test my patience':
+        'என்னை (பிளாப்) தட்டி என் பொறுமையைச் சோதிச்சுப் பார்',
+    // Legacy, quick-preset, default, and sequential reminders
+    'Unclench your jaw & drop your shoulders':
+        'தாடையை ரிலாக்ஸ் செஞ்சு தோள்பட்டையைத் தளர்த்து',
+    'Stretch like a dramatic housecat':
+        'செல்லப் பூனை மாதிரி சோம்பல் முறிச்சு ஸ்ட்ரெச் பண்ணு',
+    'Hydrate — drink a glass of water': 'தண்ணீர் குடி — ஒரு டம்ளர் தண்ணீர்',
+    'Eye break — look 20ft away for 20s':
+        'கண் ஓய்வு — 20 அடி தூரத்தில் 20 வினாடி பார்',
+    'Posture check — drop shoulders & unclench jaw':
+        'உடல் நிலை — தோள்பட்டை தளர்த்தி தாடை ரிலாக்ஸ் செய்',
+    'Stand up & stretch for 60 seconds':
+        'எழுந்து நின்று 60 வினாடி ஸ்ட்ரெச் செய்',
+    'Quick screen pause & 3 deep breaths': 'ஸ்கிரீன் ஓய்வு & 3 ஆழமான மூச்சு',
+    'Drink a glass of water': 'ஒரு டம்ளர் தண்ணீர் குடி',
+    'Look away from screen for 20s': 'திரையை விட்டு 20 வினாடி தள்ளிப் பார்',
+    'Blink twice. This is your 5-second test nudge.':
+        'இருமுறை கண் சிமிட்டு. இது உன் 5-வினாடி சோதனை நட்ஜ்.',
+    'Quick check-in': 'விரைவு நினைவூட்டல்',
+    'Check in': 'சிறு நினைவூட்டல்',
+    'Scheduled nudge': 'நினைவூட்டல்',
+    // Alarms
+    'Become a morning person (allegedly)':
+        'காலைல சீக்கிரம் எழுந்து சாதிக்கப் போறேனாம் (நம்புவோம்)',
+    'Emergency backup alarm': 'அவசர பேக்கப் அலாரம் (தூங்கிட்டா காப்பாத்த)',
+    'Stop scrolling and conquer the day':
+        'போன் நோண்டுறத நிறுத்திட்டு இன்னைக்கு சாதிக்கக் கிளம்பு',
+    'Wake up': 'எழுந்திரு',
+    'Rise and mildly shine': 'எழுந்து நடிக்க ஆரம்பிப்போம்',
+  };
 
+  static final Map<String, String> _knownTaToEn = {
+    for (final entry in _knownEnToTa.entries) entry.value: entry.key,
+  };
+
+  String _translateKnownText(String text, AppLanguage target) {
+    final ta = target == AppLanguage.ta;
+    if (ta) {
+      if (_knownEnToTa.containsKey(text)) return _knownEnToTa[text]!;
+      if (text.startsWith('Snoozed: ')) {
+        final inner = text.substring('Snoozed: '.length);
+        return 'தள்ளிவைப்பு: ${_translateKnownText(inner, target)}';
+      }
+    } else {
+      if (_knownTaToEn.containsKey(text)) return _knownTaToEn[text]!;
+      if (text.startsWith('தள்ளிவைப்பு: ')) {
+        final inner = text.substring('தள்ளிவைப்பு: '.length);
+        return 'Snoozed: ${_translateKnownText(inner, target)}';
+      }
+    }
+    return text;
+  }
+
+  void _syncSeededItemsForLanguage() {
     for (var i = 0; i < _todos.length; i++) {
       final t = _todos[i];
-      if (seedTodoEn.containsKey(t.id) &&
-          (t.title == seedTodoEn[t.id] || t.title == seedTodoTa[t.id])) {
-        _todos[i] = t.copyWith(
-          title: ta ? seedTodoTa[t.id] : seedTodoEn[t.id],
-        );
+      final nextTitle = _translateKnownText(t.title, _language);
+      if (nextTitle != t.title) {
+        _todos[i] = t.copyWith(title: nextTitle);
       }
     }
 
     final targetSeq = sequentialTemplatesFor(_language);
     for (var i = 0; i < _reminders.length; i++) {
       final r = _reminders[i];
+      var nextTitle = _translateKnownText(r.title, _language);
       final step = r.sequenceStep;
-      if (r.isSequential && step != null && step >= 1 && step <= targetSeq.length) {
+      if (nextTitle == r.title &&
+          r.isSequential &&
+          step != null &&
+          step >= 1 &&
+          step <= targetSeq.length) {
         final idx = step - 1;
         if (r.title == sequentialTemplatesEn[idx] ||
             r.title == sequentialTemplatesTa[idx]) {
-          _reminders[i] = r.copyWith(title: targetSeq[idx]);
-          if (_dueBannerReminder?.id == r.id) {
-            _dueBannerReminder = _reminders[i];
-          }
+          nextTitle = targetSeq[idx];
+        }
+      }
+      if (nextTitle != r.title) {
+        _reminders[i] = r.copyWith(title: nextTitle);
+        if (_dueBannerReminder?.id == r.id) {
+          _dueBannerReminder = _reminders[i];
         }
       }
     }
 
-    const seedAlarmEn = {
-      'seed_a1': 'Become a morning person (allegedly)',
-      'seed_a2': 'Emergency backup alarm',
-    };
-    const seedAlarmTa = {
-      'seed_a1': 'காலைல சீக்கிரம் எழுந்து சாதிக்கப் போறேனாம் (நம்புவோம்)',
-      'seed_a2': 'அவசர பேக்கப் அலாரம் (தூங்கிட்டா காப்பாத்த)',
-    };
     for (var i = 0; i < _alarms.length; i++) {
       final a = _alarms[i];
-      if (seedAlarmEn.containsKey(a.id) &&
-          (a.label == seedAlarmEn[a.id] || a.label == seedAlarmTa[a.id])) {
-        _alarms[i] = a.copyWith(
-          label: ta ? seedAlarmTa[a.id] : seedAlarmEn[a.id],
-        );
+      final nextLabel = _translateKnownText(a.label, _language);
+      if (nextLabel != a.label) {
+        _alarms[i] = a.copyWith(label: nextLabel);
       }
     }
   }
@@ -371,6 +415,8 @@ class NudgeController extends ChangeNotifier {
           list.map((e) => AlarmItem.fromJson(e as Map<String, dynamic>)),
         );
     }
+
+    _syncSeededItemsForLanguage();
   }
 
   Future<void> _persistAll([SharedPreferences? existing]) async {

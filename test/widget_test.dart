@@ -230,4 +230,42 @@ void main() {
 
     controller.dispose();
   });
+
+  test('Legacy Dec-9 seeded reminders translate cleanly when Tamil is selected', () async {
+    HomeWidgetService.disableForTest = true;
+    SoundService.disableForTest = true;
+    SharedPreferences.setMockInitialValues({
+      'nudge_seeded_v1': true,
+      'nudge_language_v1': 'ta',
+      'nudge_language_chosen_v1': true,
+      'nudge_reminders_v1': encodeList<ReminderItem>(
+        [
+          ReminderItem(
+            id: 'legacy_1',
+            title: 'Unclench your jaw & drop your shoulders',
+            scheduledAt: DateTime.now().subtract(const Duration(days: 5)),
+            isCompleted: true,
+          ),
+          ReminderItem(
+            id: 'legacy_2',
+            title: 'Stretch like a dramatic housecat',
+            scheduledAt: DateTime.now().subtract(const Duration(days: 5)),
+            isCompleted: true,
+          ),
+        ],
+        (r) => r.toJson(),
+      ),
+    });
+
+    final controller = NudgeController();
+    await controller.init();
+    expect(
+      controller.reminders.map((r) => r.title),
+      containsAll([
+        'தாடையை ரிலாக்ஸ் செஞ்சு தோள்பட்டையைத் தளர்த்து',
+        'செல்லப் பூனை மாதிரி சோம்பல் முறிச்சு ஸ்ட்ரெச் பண்ணு',
+      ]),
+    );
+    controller.dispose();
+  });
 }
