@@ -826,15 +826,21 @@ class BlobMascotPainter extends CustomPainter {
         ..color = colors.border,
     );
 
-    // Glossy slime highlight bubble on forehead
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(-r * 0.34, -r * 0.56),
-        width: r * 0.24,
-        height: r * 0.11,
-      ),
-      Paint()..color = faceColor.withValues(alpha: 0.2),
-    );
+    // Glossy rim glare on dark-bodied mascot only (tilted along upper-left curve)
+    if (!isDark && mood != MascotMood.alarm && mood != MascotMood.angry) {
+      canvas.save();
+      canvas.translate(-r * 0.45, -r * 0.64);
+      canvas.rotate(-0.55);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset.zero,
+          width: r * 0.22,
+          height: r * 0.08,
+        ),
+        Paint()..color = Colors.white.withValues(alpha: 0.22),
+      );
+      canvas.restore();
+    }
 
     // Little antenna nub on top (leans with gaze!)
     final wobble = math.sin(angle * (mood == MascotMood.alarm ? 7 : 2)) * 3 +
@@ -1087,14 +1093,58 @@ class BlobMascotPainter extends CustomPainter {
       }
 
       if (mood == MascotMood.judging) {
+        final browPaint = Paint()
+          ..color = faceColor
+          ..strokeWidth = 2.2
+          ..strokeCap = StrokeCap.round;
+        // Left brow flat & skeptical
         canvas.drawLine(
-          Offset(eyeSpacing - r * 0.16, eyeY - r * 0.26),
-          Offset(eyeSpacing + r * 0.16, eyeY - r * 0.35),
-          Paint()
-            ..color = faceColor
-            ..strokeWidth = 2.2
-            ..strokeCap = StrokeCap.round,
+          Offset(-eyeSpacing - r * 0.15 + gaze.dx * 2.2, eyeY - r * 0.24),
+          Offset(-eyeSpacing + r * 0.15 + gaze.dx * 2.2, eyeY - r * 0.24),
+          browPaint,
         );
+        // Right brow raised high
+        canvas.drawLine(
+          Offset(eyeSpacing - r * 0.15 + gaze.dx * 2.2, eyeY - r * 0.26),
+          Offset(eyeSpacing + r * 0.16 + gaze.dx * 2.2, eyeY - r * 0.36),
+          browPaint,
+        );
+      } else if (mood == MascotMood.dramatic) {
+        final browPaint = Paint()
+          ..color = faceColor
+          ..strokeWidth = 2.0
+          ..strokeCap = StrokeCap.round;
+        for (final side in [-1.0, 1.0]) {
+          final cx = side * eyeSpacing + gaze.dx * 2.2;
+          canvas.drawLine(
+            Offset(cx - side * r * 0.13, eyeY - r * 0.31),
+            Offset(cx + side * r * 0.13, eyeY - r * 0.23),
+            browPaint,
+          );
+        }
+      } else if (mood != MascotMood.alarm) {
+        final browPaint = Paint()
+          ..color = faceColor.withValues(alpha: 0.85)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.0
+          ..strokeCap = StrokeCap.round;
+        final lift = (mood == MascotMood.poked ||
+                mood == MascotMood.listening ||
+                isHovering)
+            ? r * 0.05
+            : 0.0;
+        for (final side in [-1.0, 1.0]) {
+          final cx = side * eyeSpacing + gaze.dx * 2.2;
+          final browPath = Path()
+            ..moveTo(cx - r * 0.12, eyeY - r * 0.24 - lift)
+            ..quadraticBezierTo(
+              cx,
+              eyeY - r * 0.31 - lift,
+              cx + r * 0.12,
+              eyeY - r * 0.24 - lift,
+            );
+          canvas.drawPath(browPath, browPaint);
+        }
       }
     }
 
