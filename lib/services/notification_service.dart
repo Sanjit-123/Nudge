@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
+import '../l10n/app_strings.dart';
 import '../models/nudge_models.dart';
 
 class NotificationService {
@@ -11,6 +12,9 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   bool _initialized = false;
+  AppLanguage language = AppLanguage.en;
+
+  AppStrings get _s => AppStrings(language);
 
   Future<void> init() async {
     if (_initialized || kIsWeb) return;
@@ -65,11 +69,14 @@ class NotificationService {
   int _stableId(String rawId) => rawId.hashCode & 0x7fffffff;
 
   NotificationDetails _details({required bool isAlarm}) {
+    final ta = language == AppLanguage.ta;
     final channelId = isAlarm ? 'nudge_alarms_v2' : 'nudge_reminders_v2';
-    final channelName = isAlarm ? 'Nudge Alarms' : 'Nudge Reminders';
+    final channelName = isAlarm
+        ? (ta ? 'நட்ஜ் அலாரங்கள்' : 'Nudge Alarms')
+        : (ta ? 'நட்ஜ் நினைவூட்டல்கள்' : 'Nudge Reminders');
     final channelDesc = isAlarm
-        ? 'Dramatic alarm wakeups from Nudge'
-        : 'Gentle & sarcastic task nudges';
+        ? (ta ? 'நட்ஜ் எழுப்பும் அதிரடி அலாரம்' : 'Dramatic alarm wakeups from Nudge')
+        : (ta ? 'நக்கல் & கியூட் நினைவூட்டல்கள்' : 'Gentle & sarcastic task nudges');
 
     return NotificationDetails(
       android: AndroidNotificationDetails(
@@ -78,8 +85,9 @@ class NotificationService {
         channelDescription: channelDesc,
         importance: Importance.max,
         priority: Priority.high,
-        category:
-            isAlarm ? AndroidNotificationCategory.alarm : AndroidNotificationCategory.reminder,
+        category: isAlarm
+            ? AndroidNotificationCategory.alarm
+            : AndroidNotificationCategory.reminder,
         fullScreenIntent: isAlarm,
         playSound: true,
         sound: RawResourceAndroidNotificationSound(
@@ -108,7 +116,7 @@ class NotificationService {
       final tzDate = tz.TZDateTime.from(reminder.scheduledAt, tz.local);
       await _plugin.zonedSchedule(
         id: _stableId('rem_${reminder.id}'),
-        title: 'Nudge Reminder',
+        title: _s.notificationReminderTitle,
         body: reminder.title,
         scheduledDate: tzDate,
         notificationDetails: _details(isAlarm: false),
@@ -137,7 +145,7 @@ class NotificationService {
       final tzDate = tz.TZDateTime.from(next, tz.local);
       await _plugin.zonedSchedule(
         id: notifId,
-        title: 'ALARM • ${alarm.formattedTime12} ${alarm.period}',
+        title: _s.notificationAlarmTitle(alarm),
         body: alarm.label,
         scheduledDate: tzDate,
         notificationDetails: _details(isAlarm: true),

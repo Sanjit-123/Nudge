@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
 import '../models/nudge_models.dart';
 import '../state/nudge_controller.dart';
 import '../theme/nudge_theme.dart';
@@ -61,12 +62,13 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
   }
 
   void _save() {
+    final s = widget.controller.strings;
     final text = _textCtrl.text.trim();
     if (_tab == 0) {
       if (text.isEmpty) return;
       widget.controller.addTodo(text, priority: _priority);
     } else if (_tab == 1) {
-      final title = text.isEmpty ? 'Quick check-in' : text;
+      final title = text.isEmpty ? s.defaultReminderTitle : text;
       late DateTime when;
       if (_customReminderTime != null) {
         final now = DateTime.now();
@@ -88,7 +90,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
       widget.controller.addAlarm(
         hour: _alarmTime.hour,
         minute: _alarmTime.minute,
-        label: text.isEmpty ? 'Rise and mildly shine' : text,
+        label: text.isEmpty ? s.defaultAlarmLabel : text,
         repeatDays: Set<int>.from(_repeatDays),
         roastLevel: _roastLevel,
       );
@@ -99,6 +101,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.nudgeColors;
+    final s = widget.controller.strings;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Padding(
@@ -119,11 +122,11 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
           children: [
             Row(
               children: [
-                _tabChip(0, 'To-Do', c),
+                _tabChip(0, s.tabTodo, c),
                 const SizedBox(width: 8),
-                _tabChip(1, 'Reminder', c),
+                _tabChip(1, s.tabReminder, c),
                 const SizedBox(width: 8),
-                _tabChip(2, 'Alarm', c),
+                _tabChip(2, s.tabAlarm, c),
               ],
             ),
             const SizedBox(height: 16),
@@ -133,11 +136,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _save(),
               decoration: InputDecoration(
-                hintText: _tab == 0
-                    ? 'What needs doing?'
-                    : (_tab == 1
-                        ? 'What should I bug you about?'
-                        : 'Alarm label (optional)'),
+                hintText: s.quickAddHint(_tab),
                 filled: true,
                 fillColor: c.bg,
                 border: OutlineInputBorder(
@@ -155,9 +154,9 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            if (_tab == 0) _buildTodoOptions(c),
-            if (_tab == 1) _buildReminderOptions(c),
-            if (_tab == 2) _buildAlarmOptions(c),
+            if (_tab == 0) _buildTodoOptions(c, s),
+            if (_tab == 1) _buildReminderOptions(c, s),
+            if (_tab == 2) _buildAlarmOptions(c, s),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
@@ -174,9 +173,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
                   ),
                 ),
                 child: Text(
-                  _tab == 0
-                      ? 'ADD TO-DO'
-                      : (_tab == 1 ? 'SCHEDULE NUDGE' : 'ARM ALARM'),
+                  s.quickAddSubmit(_tab),
                   style: const TextStyle(
                     fontWeight: FontWeight.w900,
                     letterSpacing: 0.7,
@@ -216,32 +213,31 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
     );
   }
 
-  Widget _buildTodoOptions(NudgeColors c) {
-    return Row(
+  Widget _buildTodoOptions(NudgeColors c, AppStrings s) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
       children: TodoPriority.values.map((p) {
         final selected = _priority == p;
-        return Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: ChoiceChip(
-            label: Text(p.name.toUpperCase()),
-            selected: selected,
-            onSelected: (_) => setState(() => _priority = p),
-            selectedColor: p == TodoPriority.high ? c.coral : c.butter,
-            labelStyle: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              color: selected && p == TodoPriority.high
-                  ? Colors.white
-                  : c.ink,
-            ),
-            side: BorderSide(color: c.border),
+        return ChoiceChip(
+          label: Text(s.priorityLabel(p)),
+          selected: selected,
+          onSelected: (_) => setState(() => _priority = p),
+          selectedColor: p == TodoPriority.high ? c.coral : c.butter,
+          labelStyle: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            color: selected && p == TodoPriority.high
+                ? Colors.white
+                : c.ink,
           ),
+          side: BorderSide(color: c.border),
         );
       }).toList(),
     );
   }
 
-  Widget _buildReminderOptions(NudgeColors c) {
+  Widget _buildReminderOptions(NudgeColors c, AppStrings s) {
     const presets = [1, 10, 30, 60];
     return Wrap(
       spacing: 8,
@@ -251,7 +247,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
           final selected =
               _customReminderTime == null && _presetMinutes == mins;
           return ChoiceChip(
-            label: Text(mins == 60 ? 'In 1h' : 'In ${mins}m'),
+            label: Text(s.reminderPresetChip(mins)),
             selected: selected,
             onSelected: (_) => setState(() {
               _customReminderTime = null;
@@ -264,8 +260,8 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
         ActionChip(
           label: Text(
             _customReminderTime != null
-                ? _customReminderTime!.format(context)
-                : 'Pick time',
+                ? s.formatTimeOfDay(_customReminderTime!)
+                : s.pickTime,
           ),
           onPressed: () async {
             final picked = await showTimePicker(
@@ -284,8 +280,8 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
     );
   }
 
-  Widget _buildAlarmOptions(NudgeColors c) {
-    const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  Widget _buildAlarmOptions(NudgeColors c, AppStrings s) {
+    final days = s.dayLetters;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -310,9 +306,9 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
                   border: Border.all(color: c.border, width: 1.5),
                 ),
                 child: Text(
-                  _alarmTime.format(context),
+                  s.formatTimeOfDay(_alarmTime),
                   style: const TextStyle(
-                    fontSize: 22,
+                    fontSize: 20,
                     fontWeight: FontWeight.w900,
                     color: Color(0xFF151518),
                   ),
@@ -328,7 +324,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
                     (r) => DropdownMenuItem(
                       value: r,
                       child: Text(
-                        'Roast: ${r.name}',
+                        s.roastOption(r),
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../l10n/app_strings.dart';
 import '../models/nudge_models.dart';
 import '../services/command_parser.dart';
 import '../services/home_widget_service.dart';
@@ -22,8 +23,10 @@ class NudgeController extends ChangeNotifier {
   static const _kSequentialIntervalKey = 'nudge_seq_interval_v1';
   static const _kMascotSassKey = 'nudge_mascot_sass_v1';
   static const _kSoundEnabledKey = 'nudge_sound_enabled_v1';
+  static const _kLanguageKey = 'nudge_language_v1';
+  static const _kLanguageChosenKey = 'nudge_language_chosen_v1';
 
-  static const List<String> sequentialTemplates = [
+  static const List<String> sequentialTemplatesEn = [
     'Hydrate — drink a glass of water',
     'Eye break — look 20ft away for 20s',
     'Posture check — drop shoulders & unclench jaw',
@@ -31,10 +34,25 @@ class NudgeController extends ChangeNotifier {
     'Quick screen pause & 3 deep breaths',
   ];
 
+  static const List<String> sequentialTemplatesTa = [
+    'தண்ணீர் குடி — ஒரு டம்ளர் தண்ணீர்',
+    'கண் ஓய்வு — 20 அடி தூரத்தில் 20 வினாடி பார்',
+    'உடல் நிலை — தோள்பட்டை தளர்த்தி தாடை ரிலாக்ஸ் செய்',
+    'எழுந்து நின்று 60 வினாடி ஸ்ட்ரெச் செய்',
+    'ஸ்கிரீன் ஓய்வு & 3 ஆழமான மூச்சு',
+  ];
+
+  static List<String> sequentialTemplatesFor(AppLanguage lang) =>
+      lang == AppLanguage.ta ? sequentialTemplatesTa : sequentialTemplatesEn;
+
+  static List<String> get sequentialTemplates => sequentialTemplatesEn;
+
   final List<TodoItem> _todos = [];
   final List<ReminderItem> _reminders = [];
   final List<AlarmItem> _alarms = [];
 
+  AppLanguage _language = AppLanguage.en;
+  bool _hasSelectedLanguage = false;
   bool _isDarkMode = false;
   bool _autoSuggestionsEnabled = true;
   bool _sequentialRemindersEnabled = true;
@@ -68,6 +86,10 @@ class NudgeController extends ChangeNotifier {
   List<ReminderItem> get reminders => List.unmodifiable(_reminders);
   List<AlarmItem> get alarms => List.unmodifiable(_alarms);
 
+  AppLanguage get language => _language;
+  bool get hasSelectedLanguage => _hasSelectedLanguage;
+  bool get isTamil => _language == AppLanguage.ta;
+  AppStrings get strings => AppStrings(_language);
   bool get isDarkMode => _isDarkMode;
   bool get autoSuggestionsEnabled => _autoSuggestionsEnabled;
   bool get sequentialRemindersEnabled => _sequentialRemindersEnabled;
@@ -112,6 +134,11 @@ class NudgeController extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
 
     _isDarkMode = prefs.getBool(_kDarkModeKey) ?? false;
+    _language = prefs.getString(_kLanguageKey) == 'ta'
+        ? AppLanguage.ta
+        : AppLanguage.en;
+    _hasSelectedLanguage = prefs.getBool(_kLanguageChosenKey) ?? false;
+    NotificationService.instance.language = _language;
     _autoSuggestionsEnabled = prefs.getBool(_kAutoSuggestionsKey) ?? true;
     _sequentialRemindersEnabled =
         prefs.getBool(_kSequentialEnabledKey) ?? true;
@@ -151,29 +178,137 @@ class NudgeController extends ChangeNotifier {
       speech: _speech,
       todos: _todos,
       alarms: _alarms,
+      lang: _language,
     );
+  }
+
+  Future<void> setLanguage(
+    AppLanguage lang, {
+    bool isInitialChoice = false,
+  }) async {
+    _language = lang;
+    _hasSelectedLanguage = true;
+    NotificationService.instance.language = lang;
+    _syncSeededItemsForLanguage();
+    for (final rem in _reminders) {
+      if (!rem.isCompleted) {
+        NotificationService.instance.scheduleReminder(rem);
+      }
+    }
+    for (final alm in _alarms) {
+      if (alm.isEnabled) {
+        NotificationService.instance.scheduleAlarm(alm);
+      }
+    }
+    if (isInitialChoice) {
+      SoundService.instance.play(SoundEffect.taskDone);
+      _confettiTick++;
+      _setTemporaryMood(
+        MascotMood.celebrate,
+        lang == AppLanguage.ta
+            ? 'வணக்கம்! இனி முழுத் தமிழ்ல உன் வாழ்க்கையைச் சரிபண்றேன் (நக்கலோட)!'
+            : 'English locked in! Let us organize your chaos with deadpan flair.',
+        duration: const Duration(seconds: 5),
+      );
+    } else {
+      SoundService.instance.play(SoundEffect.boop);
+      _setTemporaryMood(
+        MascotMood.happy,
+        lang == AppLanguage.ta
+            ? 'தமிழ் மொழி ஆன்! இனி நக்கலும் நையாண்டியும் தமிழ்லதான்.'
+            : 'Switched to English! Sarcasm calibration complete.',
+        duration: const Duration(seconds: 4),
+      );
+    }
+    await _persistAll();
+    notifyListeners();
+  }
+
+  void _syncSeededItemsForLanguage() {
+    final ta = _language == AppLanguage.ta;
+    const seedTodoEn = {
+      'seed_t1': 'Drink actual water (not iced coffee)',
+      'seed_t2': 'Reply to that message from 3 days ago',
+      'seed_t3': 'Tap me (the blob) to test my patience',
+    };
+    const seedTodoTa = {
+      'seed_t1': 'நிஜமாவே தண்ணீர் குடி (ஐஸ் காபி இல்ல)',
+      'seed_t2': '3 நாளா பாக்கி இருக்குற அந்த மெசேஜுக்கு ரிப்ளை பண்ணு',
+      'seed_t3': 'என்னை (பிளாப்) தட்டி என் பொறுமையைச் சோதிச்சுப் பார்',
+    };
+
+    for (var i = 0; i < _todos.length; i++) {
+      final t = _todos[i];
+      if (seedTodoEn.containsKey(t.id) &&
+          (t.title == seedTodoEn[t.id] || t.title == seedTodoTa[t.id])) {
+        _todos[i] = t.copyWith(
+          title: ta ? seedTodoTa[t.id] : seedTodoEn[t.id],
+        );
+      }
+    }
+
+    final targetSeq = sequentialTemplatesFor(_language);
+    for (var i = 0; i < _reminders.length; i++) {
+      final r = _reminders[i];
+      final step = r.sequenceStep;
+      if (r.isSequential && step != null && step >= 1 && step <= targetSeq.length) {
+        final idx = step - 1;
+        if (r.title == sequentialTemplatesEn[idx] ||
+            r.title == sequentialTemplatesTa[idx]) {
+          _reminders[i] = r.copyWith(title: targetSeq[idx]);
+          if (_dueBannerReminder?.id == r.id) {
+            _dueBannerReminder = _reminders[i];
+          }
+        }
+      }
+    }
+
+    const seedAlarmEn = {
+      'seed_a1': 'Become a morning person (allegedly)',
+      'seed_a2': 'Emergency backup alarm',
+    };
+    const seedAlarmTa = {
+      'seed_a1': 'காலைல சீக்கிரம் எழுந்து சாதிக்கப் போறேனாம் (நம்புவோம்)',
+      'seed_a2': 'அவசர பேக்கப் அலாரம் (தூங்கிட்டா காப்பாத்த)',
+    };
+    for (var i = 0; i < _alarms.length; i++) {
+      final a = _alarms[i];
+      if (seedAlarmEn.containsKey(a.id) &&
+          (a.label == seedAlarmEn[a.id] || a.label == seedAlarmTa[a.id])) {
+        _alarms[i] = a.copyWith(
+          label: ta ? seedAlarmTa[a.id] : seedAlarmEn[a.id],
+        );
+      }
+    }
   }
 
   void _seedStarterItems() {
     final now = DateTime.now();
+    final ta = _language == AppLanguage.ta;
     _todos.addAll([
       TodoItem(
         id: 'seed_t1',
-        title: 'Drink actual water (not iced coffee)',
+        title: ta
+            ? 'நிஜமாவே தண்ணீர் குடி (ஐஸ் காபி இல்ல)'
+            : 'Drink actual water (not iced coffee)',
         priority: TodoPriority.high,
         tag: 'Health',
         createdAt: now,
       ),
       TodoItem(
         id: 'seed_t2',
-        title: 'Reply to that message from 3 days ago',
+        title: ta
+            ? '3 நாளா பாக்கி இருக்குற அந்த மெசேஜுக்கு ரிப்ளை பண்ணு'
+            : 'Reply to that message from 3 days ago',
         priority: TodoPriority.normal,
         tag: 'Social',
         createdAt: now.subtract(const Duration(minutes: 10)),
       ),
       TodoItem(
         id: 'seed_t3',
-        title: 'Tap me (the blob) to test my patience',
+        title: ta
+            ? 'என்னை (பிளாப்) தட்டி என் பொறுமையைச் சோதிச்சுப் பார்'
+            : 'Tap me (the blob) to test my patience',
         priority: TodoPriority.low,
         tag: 'Fun',
         createdAt: now.subtract(const Duration(minutes: 20)),
@@ -187,7 +322,9 @@ class NudgeController extends ChangeNotifier {
         id: 'seed_a1',
         hour: 7,
         minute: 15,
-        label: 'Become a morning person (allegedly)',
+        label: ta
+            ? 'காலைல சீக்கிரம் எழுந்து சாதிக்கப் போறேனாம் (நம்புவோம்)'
+            : 'Become a morning person (allegedly)',
         isEnabled: true,
         repeatDays: const {1, 2, 3, 4, 5},
         roastLevel: RoastLevel.sarcastic,
@@ -196,7 +333,9 @@ class NudgeController extends ChangeNotifier {
         id: 'seed_a2',
         hour: 8,
         minute: 0,
-        label: 'Emergency backup alarm',
+        label: ta
+            ? 'அவசர பேக்கப் அலாரம் (தூங்கிட்டா காப்பாத்த)'
+            : 'Emergency backup alarm',
         isEnabled: false,
         repeatDays: const {1, 2, 3, 4, 5},
         roastLevel: RoastLevel.meltdown,
@@ -246,6 +385,8 @@ class NudgeController extends ChangeNotifier {
       encodeList(_alarms, (a) => a.toJson()),
     );
     await prefs.setBool(_kDarkModeKey, _isDarkMode);
+    await prefs.setString(_kLanguageKey, _language.name);
+    await prefs.setBool(_kLanguageChosenKey, _hasSelectedLanguage);
     await prefs.setBool(_kAutoSuggestionsKey, _autoSuggestionsEnabled);
     await prefs.setBool(
       _kSequentialEnabledKey,
@@ -260,11 +401,12 @@ class NudgeController extends ChangeNotifier {
 
   void _scheduleSequentialRemindersIntoList(DateTime anchor) {
     final interval = _sequentialIntervalMinutes;
-    for (var i = 0; i < sequentialTemplates.length; i++) {
+    final templates = sequentialTemplatesFor(_language);
+    for (var i = 0; i < templates.length; i++) {
       final step = i + 1;
       final item = ReminderItem(
         id: 'seq_${anchor.microsecondsSinceEpoch}_$step',
-        title: sequentialTemplates[i],
+        title: templates[i],
         scheduledAt: anchor.add(Duration(minutes: interval * step)),
         isSequential: true,
         sequenceStep: step,
@@ -290,9 +432,12 @@ class NudgeController extends ChangeNotifier {
     _clearSequentialReminders();
     if (_sequentialRemindersEnabled) {
       _scheduleSequentialRemindersIntoList(DateTime.now());
+      final templates = sequentialTemplatesFor(_language);
       _setTemporaryMood(
         MascotMood.idle,
-        'Queued ${sequentialTemplates.length} sequential nudges every ${_sequentialIntervalMinutes}m.',
+        isTamil
+            ? 'ஒவ்வொரு $_sequentialIntervalMinutes நிமிடத்திற்கும் ${templates.length} தொடர் நினைவூட்டல்கள் தயார்.'
+            : 'Queued ${templates.length} sequential nudges every ${_sequentialIntervalMinutes}m.',
       );
     }
     _persistAll();
@@ -302,9 +447,13 @@ class NudgeController extends ChangeNotifier {
     _autoSuggestionsEnabled = enabled;
     _setTemporaryMood(
       MascotMood.idle,
-      enabled
-          ? 'Automated suggestions on. Ready to offer unsolicited wisdom.'
-          : 'Automated suggestions off. Quiet, distraction-free mode.',
+      isTamil
+          ? (enabled
+              ? 'தானியங்கி பரிந்துரைகள் ஆன். கேட்காமலே அறிவுரை சொல்ல தயார்!'
+              : 'தானியங்கி பரிந்துரைகள் ஆஃப். அமைதியான மோடு.')
+          : (enabled
+              ? 'Automated suggestions on. Ready to offer unsolicited wisdom.'
+              : 'Automated suggestions off. Quiet, distraction-free mode.'),
     );
     _persistAll();
   }
@@ -316,13 +465,17 @@ class NudgeController extends ChangeNotifier {
       _scheduleSequentialRemindersIntoList(DateTime.now());
       _setTemporaryMood(
         MascotMood.idle,
-        'Sequential nudges armed (every ${_sequentialIntervalMinutes}m).',
+        isTamil
+            ? 'தொடர் நினைவூட்டல்கள் ஆன் (ஒவ்வொரு $_sequentialIntervalMinutes நிமிடமும்).'
+            : 'Sequential nudges armed (every ${_sequentialIntervalMinutes}m).',
       );
     } else {
       _clearSequentialReminders();
       _setTemporaryMood(
         MascotMood.idle,
-        'Sequential interval reminders turned off.',
+        isTamil
+            ? 'தொடர் இடைவெளி நினைவூட்டல்கள் நிறுத்தப்பட்டன.'
+            : 'Sequential interval reminders turned off.',
       );
     }
     _persistAll();
@@ -335,7 +488,9 @@ class NudgeController extends ChangeNotifier {
       _scheduleSequentialRemindersIntoList(DateTime.now());
       _setTemporaryMood(
         MascotMood.idle,
-        'Updated sequential interval to every ${minutes}m.',
+        isTamil
+            ? 'தொடர் இடைவெளி ஒவ்வொரு $minutes நிமிடமாக மாற்றப்பட்டது.'
+            : 'Updated sequential interval to every ${minutes}m.',
       );
     } else {
       notifyListeners();
@@ -401,12 +556,14 @@ class NudgeController extends ChangeNotifier {
         _dueBannerReminder = _reminders[i];
         _setTemporaryMood(
           MascotMood.judging,
-          'Nudge time: "${rem.title}". You asked for this.',
+          isTamil
+              ? 'நினைவூட்டல் நேரம்: "${rem.title}". நீதான் கேட்ருந்த!'
+              : 'Nudge time: "${rem.title}". You asked for this.',
           duration: const Duration(seconds: 6),
         );
         NotificationService.instance.showInstant(
           id: 'due_${rem.id}',
-          title: 'Nudge Reminder',
+          title: strings.notificationReminderTitle,
           body: rem.title,
         );
         SoundService.instance.play(SoundEffect.reminder);
@@ -424,7 +581,11 @@ class NudgeController extends ChangeNotifier {
     final hour = DateTime.now().hour;
     if (_ringingAlarm != null) {
       _mood = MascotMood.alarm;
-      _speech = NudgeHumor.alarmRingLine(_ringingAlarm!, _ringingSnoozeCount);
+      _speech = NudgeHumor.alarmRingLine(
+        _ringingAlarm!,
+        _ringingSnoozeCount,
+        lang: _language,
+      );
       return;
     }
     if (overdueReminderCount > 0 && _mascotSassEnabled) {
@@ -435,15 +596,17 @@ class NudgeController extends ChangeNotifier {
       _mood = MascotMood.idle;
     }
     if (!_autoSuggestionsEnabled || !_mascotSassEnabled) {
-      _speech =
-          '$openTodoCount open task${openTodoCount == 1 ? '' : 's'} • '
-          '$pendingReminderCount reminder${pendingReminderCount == 1 ? '' : 's'}.';
+      _speech = isTamil
+          ? '$openTodoCount பாக்கி வேலை • $pendingReminderCount நினைவூட்டல்.'
+          : '$openTodoCount open task${openTodoCount == 1 ? '' : 's'} • '
+              '$pendingReminderCount reminder${pendingReminderCount == 1 ? '' : 's'}.';
       return;
     }
     _speech = NudgeHumor.greetingForHour(
       hour,
       openTodoCount,
       overdueReminderCount,
+      lang: _language,
     );
   }
 
@@ -469,9 +632,13 @@ class NudgeController extends ChangeNotifier {
     _isDarkMode = !_isDarkMode;
     _setTemporaryMood(
       MascotMood.idle,
-      _isDarkMode
-          ? 'Dark mode on. Welcome to the productivity cave.'
-          : 'Light mode on. My eyes! Okay, I do not have retinas.',
+      isTamil
+          ? (_isDarkMode
+              ? 'டார்க் மோடு ஆன். இருட்டு குகைக்கு நல்வரவு!'
+              : 'லைட் மோடு ஆன். என் கண்ணு கூசுது! சரி, எனக்கு விழித்திரையே இல்லதான்.')
+          : (_isDarkMode
+              ? 'Dark mode on. Welcome to the productivity cave.'
+              : 'Light mode on. My eyes! Okay, I do not have retinas.'),
       duration: const Duration(seconds: 3),
     );
     _persistAll();
@@ -493,7 +660,7 @@ class NudgeController extends ChangeNotifier {
             : MascotMood.poked;
     _setTemporaryMood(
       mood,
-      NudgeHumor.onPoke(_consecutivePokes),
+      NudgeHumor.onPoke(_consecutivePokes, lang: _language),
       duration: const Duration(seconds: 4),
     );
   }
@@ -503,7 +670,7 @@ class NudgeController extends ChangeNotifier {
     SoundService.instance.play(SoundEffect.flip);
     _setTemporaryMood(
       MascotMood.poked,
-      NudgeHumor.onDoubleTap(),
+      NudgeHumor.onDoubleTap(lang: _language),
       duration: const Duration(seconds: 4),
     );
   }
@@ -513,7 +680,7 @@ class NudgeController extends ChangeNotifier {
     SoundService.instance.play(SoundEffect.laugh);
     _setTemporaryMood(
       MascotMood.tickled,
-      NudgeHumor.onTickle(),
+      NudgeHumor.onTickle(lang: _language),
       duration: const Duration(seconds: 4),
     );
   }
@@ -523,7 +690,7 @@ class NudgeController extends ChangeNotifier {
     SoundService.instance.play(SoundEffect.slime);
     _setTemporaryMood(
       MascotMood.poked,
-      NudgeHumor.onSquishRelease(),
+      NudgeHumor.onSquishRelease(lang: _language),
       duration: const Duration(seconds: 3),
     );
   }
@@ -538,7 +705,7 @@ class NudgeController extends ChangeNotifier {
         _buddyBond = (_buddyBond + 4).clamp(0, 100);
         _setTemporaryMood(
           MascotMood.hyper,
-          NudgeHumor.onBuddyAction('coffee'),
+          NudgeHumor.onBuddyAction('coffee', lang: _language),
           duration: const Duration(seconds: 5),
         );
         break;
@@ -548,7 +715,7 @@ class NudgeController extends ChangeNotifier {
         _buddyBond = (_buddyBond + 6).clamp(0, 100);
         _setTemporaryMood(
           MascotMood.love,
-          NudgeHumor.onBuddyAction('snack'),
+          NudgeHumor.onBuddyAction('snack', lang: _language),
           duration: const Duration(seconds: 5),
         );
         break;
@@ -558,7 +725,7 @@ class NudgeController extends ChangeNotifier {
         _buddyBond = (_buddyBond + 5).clamp(0, 100);
         _setTemporaryMood(
           MascotMood.shy,
-          NudgeHumor.onBuddyAction('pat'),
+          NudgeHumor.onBuddyAction('pat', lang: _language),
           duration: const Duration(seconds: 5),
         );
         break;
@@ -575,7 +742,7 @@ class NudgeController extends ChangeNotifier {
         _buddyBond = (_buddyBond + 4).clamp(0, 100);
         _setTemporaryMood(
           MascotMood.celebrate,
-          NudgeHumor.onBuddyAction('flip'),
+          NudgeHumor.onBuddyAction('flip', lang: _language),
           duration: const Duration(seconds: 4),
         );
         break;
@@ -588,7 +755,7 @@ class NudgeController extends ChangeNotifier {
         _lastEmoteSymbol = '💤';
         _setTemporaryMood(
           MascotMood.sleeping,
-          NudgeHumor.onBuddyAction('nap'),
+          NudgeHumor.onBuddyAction('nap', lang: _language),
           duration: const Duration(seconds: 5),
         );
         break;
@@ -597,7 +764,7 @@ class NudgeController extends ChangeNotifier {
         _lastEmoteSymbol = '🫠';
         _setTemporaryMood(
           MascotMood.dramatic,
-          NudgeHumor.onBuddyAction('melt'),
+          NudgeHumor.onBuddyAction('melt', lang: _language),
           duration: const Duration(seconds: 5),
         );
         break;
@@ -612,8 +779,8 @@ class NudgeController extends ChangeNotifier {
         _setTemporaryMood(
           nextMood,
           _annoyance >= 70
-              ? NudgeHumor.onEmote(MascotMood.angry)
-              : NudgeHumor.onBuddyAction('punch'),
+              ? NudgeHumor.onEmote(MascotMood.angry, lang: _language)
+              : NudgeHumor.onBuddyAction('punch', lang: _language),
           duration: const Duration(seconds: 5),
         );
         break;
@@ -625,7 +792,7 @@ class NudgeController extends ChangeNotifier {
         _lastEmoteSymbol = '🐾';
         _setTemporaryMood(
           MascotMood.happy,
-          NudgeHumor.onBuddyAction('scratch'),
+          NudgeHumor.onBuddyAction('scratch', lang: _language),
           duration: const Duration(seconds: 5),
         );
         break;
@@ -636,7 +803,7 @@ class NudgeController extends ChangeNotifier {
         _lastEmoteSymbol = '💢';
         _setTemporaryMood(
           _annoyance >= 60 ? MascotMood.angry : MascotMood.judging,
-          NudgeHumor.onBuddyAction('nag'),
+          NudgeHumor.onBuddyAction('nag', lang: _language),
           duration: const Duration(seconds: 5),
         );
         break;
@@ -647,7 +814,7 @@ class NudgeController extends ChangeNotifier {
         _lastEmoteSymbol = '🫧';
         _setTemporaryMood(
           MascotMood.happy,
-          NudgeHumor.onBuddyAction('slime'),
+          NudgeHumor.onBuddyAction('slime', lang: _language),
           duration: const Duration(seconds: 4),
         );
         break;
@@ -659,7 +826,9 @@ class NudgeController extends ChangeNotifier {
         _lastEmoteSymbol = '🧊';
         _setTemporaryMood(
           MascotMood.shy,
-          'Brrr! Brain freeze! Okay, anger cooled down.',
+          isTamil
+              ? 'ஆஆ ஜில்லு! மூளை உறைஞ்சிடுச்சு! சரி, கோபம் குறைஞ்சது.'
+              : 'Brrr! Brain freeze! Okay, anger cooled down.',
           duration: const Duration(seconds: 4),
         );
         break;
@@ -670,7 +839,9 @@ class NudgeController extends ChangeNotifier {
         _lastEmoteSymbol = '💫';
         _setTemporaryMood(
           MascotMood.dizzy,
-          'WHEEE—MY NON-EXISTENT ORGANS! Stop throwing me!',
+          isTamil
+              ? 'அய்யோ—இல்லாத வயிறு கலங்குது! என்னைத் தூக்கி வீசாத!'
+              : 'WHEEE—MY NON-EXISTENT ORGANS! Stop throwing me!',
           duration: const Duration(seconds: 4),
         );
         break;
@@ -687,14 +858,22 @@ class NudgeController extends ChangeNotifier {
         lower.contains('cute') ||
         lower.contains('good') ||
         lower.contains('best') ||
-        lower.contains('nice')) {
+        lower.contains('nice') ||
+        text.contains('அழகு') ||
+        text.contains('நல்ல') ||
+        text.contains('சூப்பர்') ||
+        text.contains('காதல்') ||
+        text.contains('பிடிக்கும்') ||
+        text.contains('செம')) {
       _annoyance = (_annoyance - 20).clamp(0, 100);
       _buddyBond = (_buddyBond + 7).clamp(0, 100);
       _lastEmoteSymbol = '♥';
       SoundService.instance.play(SoundEffect.scratch);
       _setTemporaryMood(
         MascotMood.love,
-        'Wait—"$text"?! Stop, I am blushing in monochrome!',
+        isTamil
+            ? 'ஒரு நிமிஷம்—"$text"-ஆ?! போதும், எனக்கு கருப்பு வெள்ளையிலேயே வெட்கம் வருது!'
+            : 'Wait—"$text"?! Stop, I am blushing in monochrome!',
         duration: const Duration(seconds: 5),
       );
       return;
@@ -703,14 +882,20 @@ class NudgeController extends ChangeNotifier {
     if (lower.contains('haha') ||
         lower.contains('lol') ||
         lower.contains('funny') ||
-        lower.contains('joke')) {
+        lower.contains('joke') ||
+        text.contains('ஹாஹா') ||
+        text.contains('சிரிப்பு') ||
+        text.contains('காமெடி') ||
+        text.contains('ஜோக்')) {
       _annoyance = (_annoyance - 15).clamp(0, 100);
       _buddyBond = (_buddyBond + 5).clamp(0, 100);
       _lastEmoteSymbol = '😂';
       SoundService.instance.play(SoundEffect.laugh);
       _setTemporaryMood(
         MascotMood.laugh,
-        'Hahahaha! Finally, someone appreciates top-tier humor.',
+        isTamil
+            ? 'ஹாஹாஹா! கடைசியா என் தரமான நகைச்சுவையை யாரோ புரிஞ்சுகிட்டாங்க!'
+            : 'Hahahaha! Finally, someone appreciates top-tier humor.',
         duration: const Duration(seconds: 5),
       );
       return;
@@ -722,13 +907,20 @@ class NudgeController extends ChangeNotifier {
         lower.contains('annoying') ||
         lower.contains('hate') ||
         lower.contains('ugh') ||
-        lower.contains('why')) {
+        lower.contains('why') ||
+        text.contains('சோம்பேறி') ||
+        text.contains('வேகமா') ||
+        text.contains('மொக்கை') ||
+        text.contains('கடுப்பு') ||
+        text.contains('ஏன்')) {
       _annoyance = (_annoyance + 28).clamp(0, 100);
       _lastEmoteSymbol = '💢';
       SoundService.instance.play(SoundEffect.nag);
       _setTemporaryMood(
         _annoyance >= 60 ? MascotMood.angry : MascotMood.judging,
-        '"$text"?! Excuse you—I am trying my best on 2KB of RAM!',
+        isTamil
+            ? '"$text"-ஆ?! ஹலோ—நான் வெறும் 2KB ரேம் வச்சுக்கிட்டு என் பெஸ்ட் தர்றேன்!'
+            : '"$text"?! Excuse you—I am trying my best on 2KB of RAM!',
         duration: const Duration(seconds: 5),
       );
       return;
@@ -740,7 +932,9 @@ class NudgeController extends ChangeNotifier {
     SoundService.instance.play(SoundEffect.boop);
     _setTemporaryMood(
       _annoyance >= 65 ? MascotMood.angry : MascotMood.judging,
-      'You said "$text". Noted. Still judging you.',
+      isTamil
+          ? '"$text" அப்படீன்னு சொன்னியா. குறிச்சுக்கிட்டேன். ஆனாலும் உன்னை ஓரக்கண்ணால பார்ப்பேன்.'
+          : 'You said "$text". Noted. Still judging you.',
       duration: const Duration(seconds: 5),
     );
   }
@@ -771,7 +965,7 @@ class NudgeController extends ChangeNotifier {
     }
     _setTemporaryMood(
       emoteMood,
-      NudgeHumor.onEmote(emoteMood),
+      NudgeHumor.onEmote(emoteMood, lang: _language),
       duration: const Duration(seconds: 5),
     );
   }
@@ -781,14 +975,16 @@ class NudgeController extends ChangeNotifier {
     if (text.trim().isEmpty) {
       _setTemporaryMood(
         MascotMood.listening,
-        'Tell me what to add. Alarms, nudges, chores...',
+        isTamil
+            ? 'என்ன சேர்க்கணும்னு சொல்லு. அலாரம், நினைவூட்டல், வேலைகள்...'
+            : 'Tell me what to add. Alarms, nudges, chores...',
         duration: const Duration(seconds: 6),
       );
       return;
     }
     _setTemporaryMood(
       MascotMood.listening,
-      NudgeHumor.onTyping(text),
+      NudgeHumor.onTyping(text, lang: _language),
       duration: const Duration(seconds: 8),
     );
   }
@@ -799,7 +995,9 @@ class NudgeController extends ChangeNotifier {
       if (hadText && _autoSuggestionsEnabled && _mascotSassEnabled) {
         _setTemporaryMood(
           MascotMood.judging,
-          'Abandoned mid-sentence? Respectable procrastination.',
+          isTamil
+              ? 'பாதி வாக்கியத்துல நின்னுட்டியா? மதிப்புமிக்க சோம்பேறித்தனம்!'
+              : 'Abandoned mid-sentence? Respectable procrastination.',
           duration: const Duration(seconds: 3),
         );
       } else {
@@ -811,7 +1009,7 @@ class NudgeController extends ChangeNotifier {
 
   /// Processes a natural-language command from the "Tell Nudge..." bar.
   ParsedIntentType handleSmartCommand(String raw) {
-    final parsed = CommandParser.parse(raw);
+    final parsed = CommandParser.parse(raw, lang: _language);
     if (parsed.title.isEmpty) return ParsedIntentType.todo;
 
     switch (parsed.type) {
@@ -855,7 +1053,7 @@ class NudgeController extends ChangeNotifier {
     _todos.insert(0, item);
     _setTemporaryMood(
       MascotMood.idle,
-      NudgeHumor.onTodoAdded(trimmed, priority),
+      NudgeHumor.onTodoAdded(trimmed, priority, lang: _language),
     );
     _persistAll();
   }
@@ -878,12 +1076,19 @@ class NudgeController extends ChangeNotifier {
       _confettiTick++;
       _setTemporaryMood(
         MascotMood.celebrate,
-        NudgeHumor.onTodoCompleted(current.title, openTodoCount),
+        NudgeHumor.onTodoCompleted(
+          current.title,
+          openTodoCount,
+          lang: _language,
+        ),
       );
     } else {
       HapticFeedback.selectionClick();
       SoundService.instance.play(SoundEffect.boop);
-      _setTemporaryMood(MascotMood.judging, NudgeHumor.onTodoUnchecked());
+      _setTemporaryMood(
+        MascotMood.judging,
+        NudgeHumor.onTodoUnchecked(lang: _language),
+      );
     }
     _persistAll();
   }
@@ -892,7 +1097,9 @@ class NudgeController extends ChangeNotifier {
     _todos.removeWhere((t) => t.id == id);
     _setTemporaryMood(
       MascotMood.idle,
-      'Deleted. If it is not on the list, it never existed.',
+      isTamil
+          ? 'அழிச்சாச்சு. லிஸ்ட்ல இல்லன்னா அப்படி ஒரு வேலையே இல்லன்னு அர்த்தம்.'
+          : 'Deleted. If it is not on the list, it never existed.',
     );
     _persistAll();
   }
@@ -903,7 +1110,9 @@ class NudgeController extends ChangeNotifier {
     _todos.removeWhere((t) => t.isDone);
     _setTemporaryMood(
       MascotMood.celebrate,
-      'Swept away $count finished task${count == 1 ? '' : 's'}. So tidy.',
+      isTamil
+          ? 'முடிச்ச $count வேலைகளை சுத்தமா பெருக்கித் தள்ளியாச்சு. பளபளன்னு இருக்கு!'
+          : 'Swept away $count finished task${count == 1 ? '' : 's'}. So tidy.',
     );
     _persistAll();
   }
@@ -928,6 +1137,7 @@ class NudgeController extends ChangeNotifier {
       NudgeHumor.onReminderAdded(
         trimmed,
         scheduledAt.difference(DateTime.now()),
+        lang: _language,
       ),
     );
     _persistAll();
@@ -953,22 +1163,31 @@ class NudgeController extends ChangeNotifier {
       if (remainingSeq == 0) {
         _clearSequentialReminders();
         _scheduleSequentialRemindersIntoList(DateTime.now());
+        final templates = sequentialTemplatesFor(_language);
         _setTemporaryMood(
           MascotMood.celebrate,
-          'Sequence complete! Queued the next ${sequentialTemplates.length} nudges.',
+          isTamil
+              ? 'வரிசை முடிஞ்சது! அடுத்த ${templates.length} நினைவூட்டல்கள் தயாரா இருக்கு.'
+              : 'Sequence complete! Queued the next ${templates.length} nudges.',
         );
       } else {
         _setTemporaryMood(
           MascotMood.celebrate,
-          'Step ${rem.sequenceStep ?? ''} done! $remainingSeq sequential nudge${remainingSeq == 1 ? '' : 's'} left.',
+          isTamil
+              ? 'படி ${rem.sequenceStep ?? ''} முடிஞ்சது! இன்னும் $remainingSeq தொடர் நினைவூட்டல் பாக்கி.'
+              : 'Step ${rem.sequenceStep ?? ''} done! $remainingSeq sequential nudge${remainingSeq == 1 ? '' : 's'} left.',
         );
       }
     } else {
       _setTemporaryMood(
         MascotMood.celebrate,
         _mascotSassEnabled
-            ? 'Nudge handled: "${rem.title}". Gold star for basic memory.'
-            : 'Completed "${rem.title}".',
+            ? (isTamil
+                ? '"${rem.title}" முடிஞ்சது! அடிப்படை ஞாபகசக்திக்கு ஒரு தங்கப் பதக்கம்.'
+                : 'Nudge handled: "${rem.title}". Gold star for basic memory.')
+            : (isTamil
+                ? '"${rem.title}" முடிந்தது.'
+                : 'Completed "${rem.title}".'),
       );
     }
     _persistAll();
@@ -997,7 +1216,7 @@ class NudgeController extends ChangeNotifier {
     SoundService.instance.play(SoundEffect.snooze);
     _setTemporaryMood(
       nextCount >= 3 ? MascotMood.dramatic : MascotMood.judging,
-      NudgeHumor.onReminderSnoozed(nextCount),
+      NudgeHumor.onReminderSnoozed(nextCount, lang: _language),
     );
     _persistAll();
   }
@@ -1026,11 +1245,12 @@ class NudgeController extends ChangeNotifier {
     Set<int> repeatDays = const <int>{},
     RoastLevel roastLevel = RoastLevel.sarcastic,
   }) {
+    final defaultLabel = isTamil ? 'எழுந்திரு' : 'Wake up';
     final alarm = AlarmItem(
       id: 'alm_${DateTime.now().microsecondsSinceEpoch}',
       hour: hour,
       minute: minute,
-      label: label.trim().isEmpty ? 'Wake up' : label.trim(),
+      label: label.trim().isEmpty ? defaultLabel : label.trim(),
       isEnabled: true,
       repeatDays: repeatDays,
       roastLevel: roastLevel,
@@ -1040,7 +1260,10 @@ class NudgeController extends ChangeNotifier {
       (a, b) => (a.hour * 60 + a.minute).compareTo(b.hour * 60 + b.minute),
     );
     NotificationService.instance.scheduleAlarm(alarm);
-    _setTemporaryMood(MascotMood.idle, NudgeHumor.onAlarmToggled(alarm));
+    _setTemporaryMood(
+      MascotMood.idle,
+      NudgeHumor.onAlarmToggled(alarm, lang: _language),
+    );
     _persistAll();
   }
 
@@ -1053,7 +1276,7 @@ class NudgeController extends ChangeNotifier {
     HapticFeedback.selectionClick();
     _setTemporaryMood(
       updated.isEnabled ? MascotMood.idle : MascotMood.judging,
-      NudgeHumor.onAlarmToggled(updated),
+      NudgeHumor.onAlarmToggled(updated, lang: _language),
     );
     _persistAll();
   }
@@ -1082,7 +1305,7 @@ class NudgeController extends ChangeNotifier {
     _ringingAlarm = alarm;
     _ringingSnoozeCount = 0;
     _mood = MascotMood.alarm;
-    _speech = NudgeHumor.alarmRingLine(alarm, 0);
+    _speech = NudgeHumor.alarmRingLine(alarm, 0, lang: _language);
     HapticFeedback.heavyImpact();
     SoundService.instance.startAlarmLoop(alarm.roastLevel);
     notifyListeners();
@@ -1095,7 +1318,9 @@ class NudgeController extends ChangeNotifier {
             id: 'demo_alarm',
             hour: DateTime.now().hour,
             minute: DateTime.now().minute,
-            label: 'Stop scrolling and conquer the day',
+            label: isTamil
+                ? 'போன் நோண்டுறத நிறுத்திட்டு இன்னைக்கு சாதிக்கக் கிளம்பு'
+                : 'Stop scrolling and conquer the day',
             roastLevel: RoastLevel.meltdown,
           );
     triggerAlarmNow(target);
@@ -1109,12 +1334,11 @@ class NudgeController extends ChangeNotifier {
     HapticFeedback.mediumImpact();
     SoundService.instance.play(SoundEffect.snooze);
 
-    if (kDebugMode) {
-      // Keep UI instant & reactive.
-    }
-    // In-app demo/real snooze: dismiss overlay and schedule a reminder nudge in 5 mins
-    // (or stay dramatic if user wants to see the roast right away!).
-    _speech = NudgeHumor.alarmRingLine(alarm, _ringingSnoozeCount);
+    _speech = NudgeHumor.alarmRingLine(
+      alarm,
+      _ringingSnoozeCount,
+      lang: _language,
+    );
     notifyListeners();
   }
 
@@ -1129,12 +1353,14 @@ class NudgeController extends ChangeNotifier {
     SoundService.instance.play(SoundEffect.snooze);
 
     addReminder(
-      'Snoozed: ${alarm.label}',
+      isTamil ? 'தள்ளிவைப்பு: ${alarm.label}' : 'Snoozed: ${alarm.label}',
       DateTime.now().add(by),
     );
     _setTemporaryMood(
       MascotMood.judging,
-      'Snoozed for ${by.inMinutes}m (round $snoozes). I will be back.',
+      isTamil
+          ? '${by.inMinutes} நிமிஷம் தள்ளிப்போட்டாச்சு (ரவுண்ட் $snoozes). நான் திரும்ப வருவேன்!'
+          : 'Snoozed for ${by.inMinutes}m (round $snoozes). I will be back.',
     );
     _persistAll();
   }
@@ -1160,7 +1386,7 @@ class NudgeController extends ChangeNotifier {
     _confettiTick++;
     _setTemporaryMood(
       MascotMood.celebrate,
-      NudgeHumor.onAlarmDismissed(snoozes),
+      NudgeHumor.onAlarmDismissed(snoozes, lang: _language),
       duration: const Duration(seconds: 5),
     );
     _persistAll();

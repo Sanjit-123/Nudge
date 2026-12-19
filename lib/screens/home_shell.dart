@@ -93,6 +93,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       animation: ctrl,
       builder: (context, _) {
         final c = context.nudgeColors;
+        final s = ctrl.strings;
 
         return Listener(
           onPointerHover: (e) {
@@ -127,7 +128,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Text(
-                                  'NUDGE.',
+                                  s.brandPill,
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w900,
@@ -139,19 +140,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  'POCKET ASSISTANT',
+                                  s.pocketAssistant,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.9,
+                                    letterSpacing: 0.6,
                                     color: c.inkMuted,
                                   ),
                                 ),
                               ),
                               IconButton(
-                                tooltip: 'Android Home Widgets',
+                                tooltip: s.widgetsTooltip,
                                 onPressed: () =>
                                     showWidgetPreviewSheet(context, ctrl),
                                 icon: Icon(
@@ -160,7 +161,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                 ),
                               ),
                               IconButton(
-                                tooltip: 'Settings',
+                                tooltip: s.settingsTooltip,
                                 onPressed: () => showSettingsSheet(context, ctrl),
                                 icon: Icon(
                                   Icons.tune_rounded,
@@ -204,6 +205,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                             child: MascotStage(
                               mood: ctrl.mood,
                               speech: ctrl.speech,
+                              strings: s,
                               onPoke: ctrl.pokeMascot,
                               onDoubleTap: ctrl.doubleTapMascot,
                               onTickle: ctrl.tickleMascot,
@@ -249,9 +251,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                     onPressed: () => ctrl.snoozeReminder(
                                       ctrl.dueBannerReminder!.id,
                                     ),
-                                    child: const Text(
-                                      '+10m',
-                                      style: TextStyle(
+                                    child: Text(
+                                      s.plus10m,
+                                      style: const TextStyle(
                                         color: Colors.white,
                                         fontWeight: FontWeight.w900,
                                       ),
@@ -324,9 +326,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                           horizontal: 14,
                                           vertical: 11,
                                         ),
-                                        hintText: ctrl.autoSuggestionsEnabled
-                                            ? 'Try: "alarm 7:30am" or "remind me in 15m..."'
-                                            : 'Add task, reminder, or alarm...',
+                                        hintText: s.commandHint(
+                                          ctrl.autoSuggestionsEnabled,
+                                        ),
                                         hintStyle: TextStyle(
                                           fontSize: 12.5,
                                           color: c.inkMuted,
@@ -377,7 +379,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                     child: _navItem(
                                       0,
                                       Icons.home_rounded,
-                                      'Today',
+                                      s.navToday,
                                       c,
                                     ),
                                   ),
@@ -386,7 +388,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                     child: _navItem(
                                       1,
                                       Icons.check_box_rounded,
-                                      'To-Do',
+                                      s.navTodo,
                                       c,
                                       badge: ctrl.openTodoCount,
                                     ),
@@ -396,7 +398,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                     child: _navItem(
                                       2,
                                       Icons.bolt_rounded,
-                                      'Nudges',
+                                      s.navNudges,
                                       c,
                                       badge: ctrl.pendingReminderCount,
                                     ),
@@ -406,7 +408,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                     child: _navItem(
                                       3,
                                       Icons.alarm_rounded,
-                                      'Alarms',
+                                      s.navAlarms,
                                       c,
                                       badge: ctrl.activeAlarmCount,
                                     ),
@@ -416,7 +418,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                     child: _navItem(
                                       4,
                                       Icons.face_rounded,
-                                      'Buddy',
+                                      s.navBuddy,
                                       c,
                                       useBlobIcon: true,
                                     ),
@@ -444,6 +446,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 child: AlarmRingOverlay(
                   alarm: ctrl.ringingAlarm!,
                   snoozeCount: ctrl.ringingSnoozeCount,
+                  strings: s,
                   onSnoozeRoast: ctrl.snoozeRingingAlarm,
                   onSnoozeAndClose: () => ctrl.snoozeAndCloseAlarm(),
                   onDismiss: ctrl.dismissRingingAlarm,

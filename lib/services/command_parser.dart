@@ -21,80 +21,124 @@ class ParsedCommand {
 }
 
 class CommandParser {
-  /// Parses natural assistant phrasing into a Todo, Reminder, or Alarm.
-  static ParsedCommand parse(String rawInput) {
+  /// Parses natural assistant phrasing (English or Tamil) into a Todo, Reminder, or Alarm.
+  static ParsedCommand parse(
+    String rawInput, {
+    AppLanguage lang = AppLanguage.en,
+  }) {
     var input = rawInput.trim();
     if (input.isEmpty) {
       return const ParsedCommand(type: ParsedIntentType.todo, title: '');
     }
 
-    // Priority flag detection (!high, !urgent, !low)
+    final ta = lang == AppLanguage.ta;
+
+    // Priority flag detection (!high, !urgent, !அவசரம், !low, !குறைவு)
     var priority = TodoPriority.normal;
-    if (RegExp(r'\s*!(high|urgent)\b', caseSensitive: false).hasMatch(input)) {
+    final highPriorityRegex =
+        RegExp(r'\s*(?:!(high|urgent)|!அவசரம்)', caseSensitive: false);
+    final lowPriorityRegex =
+        RegExp(r'\s*(?:!low|!குறைவு)', caseSensitive: false);
+    if (highPriorityRegex.hasMatch(input)) {
       priority = TodoPriority.high;
-      input = input
-          .replaceAll(RegExp(r'\s*!(high|urgent)\b', caseSensitive: false), '')
-          .trim();
-    } else if (RegExp(r'\s*!low\b', caseSensitive: false).hasMatch(input)) {
+      input = input.replaceAll(highPriorityRegex, '').trim();
+    } else if (lowPriorityRegex.hasMatch(input)) {
       priority = TodoPriority.low;
-      input = input
-          .replaceAll(RegExp(r'\s*!low\b', caseSensitive: false), '')
-          .trim();
+      input = input.replaceAll(lowPriorityRegex, '').trim();
     }
 
     final lower = input.toLowerCase();
 
-    // 1) Alarm detection: "alarm ...", "wake me up at ..."
+    // 1) Alarm detection: English + Tamil keywords
     if (lower.startsWith('alarm') ||
         lower.startsWith('wake me') ||
         lower.contains('set alarm') ||
-        lower.contains('set an alarm')) {
+        lower.contains('set an alarm') ||
+        input.contains('அலாரம்') ||
+        input.contains('எழுப்பு')) {
       final timeMatch = _extractClockTime(input);
       if (timeMatch != null) {
         final cleanedTitle = _cleanRemainder(
           input,
           timeMatch.matchedText,
-          prefixes: ['set an alarm', 'set alarm', 'alarm', 'wake me up', 'wake me', 'at', 'for'],
+          prefixes: const [
+            'set an alarm',
+            'set alarm',
+            'alarm',
+            'wake me up',
+            'wake me',
+            'at',
+            'for',
+            'அலாரம் வை',
+            'அலாரம்',
+            'எழுப்பு',
+          ],
         );
         return ParsedCommand(
           type: ParsedIntentType.alarm,
-          title: cleanedTitle.isEmpty ? 'Wake up' : cleanedTitle,
+          title: cleanedTitle.isEmpty
+              ? (ta ? 'எழுந்திரு' : 'Wake up')
+              : cleanedTitle,
           hour: timeMatch.hour,
           minute: timeMatch.minute,
         );
       }
     }
 
-    // 2) Relative reminder: "remind me in 10 mins to stretch", "in 2 hours call mom"
+    // 2) Relative reminder: English or Tamil durations
     final relMatch = RegExp(
-      r'\b(?:in\s+)?(\d+)\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\b',
+      r'(?:^|\s)(?:in\s+)?(\d+)\s*(வினாடிகள்|வினாடி|வி|நிமிடங்கள்|நிமிடத்தில்|நிமிடம்|நி|மணி\s*நேரத்தில்|மணியில்|மணி|ம|seconds|second|secs|sec|s|minutes|minute|mins|min|m|hours|hour|hrs|hr|h)(?=\s|$|[,.!?])',
       caseSensitive: false,
     ).firstMatch(input);
     if (relMatch != null &&
         (lower.contains('remind') ||
             lower.contains('nudge') ||
-            lower.startsWith('in '))) {
+            lower.startsWith('in ') ||
+            input.contains('நினைவூட்ட') ||
+            input.contains('நினைவு') ||
+            input.contains('நட்ஜ்') ||
+            input.contains('நிமிட') ||
+            input.contains('மணி') ||
+            input.contains('வினாடி'))) {
       final amount = int.tryParse(relMatch.group(1) ?? '') ?? 10;
       final unit = (relMatch.group(2) ?? 'm').toLowerCase();
-      final duration = unit.startsWith('s')
+      final isSeconds = unit.startsWith('s') || unit.startsWith('வி');
+      final isHours = unit.startsWith('h') || unit.startsWith('ம');
+      final duration = isSeconds
           ? Duration(seconds: amount)
-          : unit.startsWith('h')
+          : isHours
               ? Duration(hours: amount)
               : Duration(minutes: amount);
       final cleanedTitle = _cleanRemainder(
         input,
         relMatch.group(0) ?? '',
-        prefixes: ['remind me to', 'remind me', 'nudge me to', 'nudge me', 'to', 'about'],
+        prefixes: const [
+          'remind me to',
+          'remind me',
+          'nudge me to',
+          'nudge me',
+          'to',
+          'about',
+          'நினைவூட்டு',
+          'நினைவூட்டல்',
+          'நினைவு',
+          'நட்ஜ்',
+        ],
       );
       return ParsedCommand(
         type: ParsedIntentType.reminder,
-        title: cleanedTitle.isEmpty ? 'Check in' : cleanedTitle,
+        title: cleanedTitle.isEmpty
+            ? (ta ? 'சிறு நினைவூட்டல்' : 'Check in')
+            : cleanedTitle,
         scheduledAt: DateTime.now().add(duration),
       );
     }
 
-    // 3) Clock-time reminder: "remind me at 5:30 pm call mom"
-    if (lower.startsWith('remind') || lower.startsWith('nudge')) {
+    // 3) Clock-time reminder
+    if (lower.startsWith('remind') ||
+        lower.startsWith('nudge') ||
+        input.contains('நினைவூட்ட') ||
+        input.contains('நினைவு')) {
       final timeMatch = _extractClockTime(input);
       if (timeMatch != null) {
         final now = DateTime.now();
@@ -111,19 +155,39 @@ class CommandParser {
         final cleanedTitle = _cleanRemainder(
           input,
           timeMatch.matchedText,
-          prefixes: ['remind me to', 'remind me', 'nudge me to', 'nudge me', 'at', 'to', 'about'],
+          prefixes: const [
+            'remind me to',
+            'remind me',
+            'nudge me to',
+            'nudge me',
+            'at',
+            'to',
+            'about',
+            'நினைவூட்டு',
+            'நினைவூட்டல்',
+            'நினைவு',
+          ],
         );
         return ParsedCommand(
           type: ParsedIntentType.reminder,
-          title: cleanedTitle.isEmpty ? 'Scheduled nudge' : cleanedTitle,
+          title: cleanedTitle.isEmpty
+              ? (ta ? 'நினைவூட்டல்' : 'Scheduled nudge')
+              : cleanedTitle,
           scheduledAt: dt,
         );
       }
-      // Fallback: reminder in 30 mins if user explicitly wrote "remind me ..."
       final cleanedTitle = _cleanRemainder(
         input,
         '',
-        prefixes: ['remind me to', 'remind me', 'nudge me to', 'nudge me'],
+        prefixes: const [
+          'remind me to',
+          'remind me',
+          'nudge me to',
+          'nudge me',
+          'நினைவூட்டு',
+          'நினைவூட்டல்',
+          'நினைவு',
+        ],
       );
       return ParsedCommand(
         type: ParsedIntentType.reminder,
@@ -136,7 +200,14 @@ class CommandParser {
     final todoTitle = _cleanRemainder(
       input,
       '',
-      prefixes: ['todo:', 'todo', 'add task', 'task:'],
+      prefixes: const [
+        'todo:',
+        'todo',
+        'add task',
+        'task:',
+        'வேலை:',
+        'வேலை',
+      ],
     );
     return ParsedCommand(
       type: ParsedIntentType.todo,
@@ -147,22 +218,26 @@ class CommandParser {
 
   static _ClockMatch? _extractClockTime(String input) {
     final regex = RegExp(
-      r'\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b',
+      r'(?:^|\s)(\d{1,2})(?::(\d{2}))?\s*(am|pm|காலை|மதியம்|மாலை|இரவு)?(?=\s|$|[,.!?])',
       caseSensitive: false,
     );
     for (final match in regex.allMatches(input)) {
       final rawHour = int.tryParse(match.group(1) ?? '');
       final rawMin = int.tryParse(match.group(2) ?? '0') ?? 0;
       final meridiem = match.group(3)?.toLowerCase();
-      // Require either ":mm" or "am/pm" so plain numbers like "2 apples" don't false-trigger.
       if (match.group(2) == null && meridiem == null) continue;
       if (rawHour == null || rawMin < 0 || rawMin > 59) continue;
 
       var hour = rawHour;
       if (meridiem != null) {
         if (hour < 1 || hour > 12) continue;
-        if (meridiem == 'pm' && hour != 12) hour += 12;
-        if (meridiem == 'am' && hour == 12) hour = 0;
+        final isPm = meridiem == 'pm' ||
+            meridiem == 'மதியம்' ||
+            meridiem == 'மாலை' ||
+            meridiem == 'இரவு';
+        final isAm = meridiem == 'am' || meridiem == 'காலை';
+        if (isPm && hour != 12) hour += 12;
+        if (isAm && hour == 12) hour = 0;
       } else if (hour > 23) {
         continue;
       }

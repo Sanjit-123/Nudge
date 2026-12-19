@@ -127,7 +127,8 @@ class _SlimeSandboxState extends State<SlimeSandbox>
     if (mounted) setState(() {});
   }
 
-  void _spawnBurst(Offset center, String label, Color color) {
+  void _spawnBurst(Offset center, String key, Color color) {
+    final label = widget.controller.strings.burstText(key);
     _bursts.add(
       _ImpactBurst(
         center: center,
@@ -530,13 +531,15 @@ class _SlimeSandboxState extends State<SlimeSandbox>
         // Draggable Toy Tray!
         Row(
           children: [
-            Text(
-              'DRAG TOYS ONTO THE BLOB',
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.9,
-                color: c.inkMuted,
+            Expanded(
+              child: Text(
+                ctrl.strings.dragToysHeader,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.9,
+                  color: c.inkMuted,
+                ),
               ),
             ),
           ],
@@ -545,13 +548,13 @@ class _SlimeSandboxState extends State<SlimeSandbox>
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: const [
-            _DraggableToy(id: 'cookie', emoji: '🍪', label: 'Cookie'),
-            _DraggableToy(id: 'coffee', emoji: '☕', label: 'Espresso'),
-            _DraggableToy(id: 'feather', emoji: '🪶', label: 'Feather'),
-            _DraggableToy(id: 'glove', emoji: '🥊', label: 'Punch'),
-            _DraggableToy(id: 'naghorn', emoji: '📢', label: 'Nag'),
-            _DraggableToy(id: 'ice', emoji: '🧊', label: 'Chill'),
+          children: [
+            _DraggableToy(id: 'cookie', emoji: '🍪', label: ctrl.strings.toyCookie),
+            _DraggableToy(id: 'coffee', emoji: '☕', label: ctrl.strings.toyCoffee),
+            _DraggableToy(id: 'feather', emoji: '🪶', label: ctrl.strings.toyFeather),
+            _DraggableToy(id: 'glove', emoji: '🥊', label: ctrl.strings.toyPunch),
+            _DraggableToy(id: 'naghorn', emoji: '📢', label: ctrl.strings.toyNag),
+            _DraggableToy(id: 'ice', emoji: '🧊', label: ctrl.strings.toyIce),
           ],
         ),
       ],
@@ -559,14 +562,7 @@ class _SlimeSandboxState extends State<SlimeSandbox>
   }
 
   String _modeHint(HandInteractionMode mode, int _) {
-    switch (mode) {
-      case HandInteractionMode.slime:
-        return 'SLIME HANDS • Pull, knead, or fling off walls';
-      case HandInteractionMode.scratch:
-        return 'SCRATCH HANDS • Rub back & forth to pet';
-      case HandInteractionMode.punch:
-        return 'STRIKE HANDS • Tap or swipe fast to bonk';
-    }
+    return widget.controller.strings.handModeHint(mode.name);
   }
 }
 

@@ -40,6 +40,7 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
       animation: ctrl,
       builder: (context, _) {
         final c = context.nudgeColors;
+        final s = ctrl.strings;
 
         return Stack(
           children: [
@@ -56,7 +57,7 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
                           child: Row(
                             children: [
                               IconButton(
-                                tooltip: 'Back',
+                                tooltip: s.backTooltip,
                                 onPressed: () => Navigator.of(context).pop(),
                                 icon: Icon(
                                   Icons.arrow_back_rounded,
@@ -76,9 +77,9 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
                                     width: 1.3,
                                   ),
                                 ),
-                                child: const Text(
-                                  'SLIME PLAYGROUND',
-                                  style: TextStyle(
+                                child: Text(
+                                  s.slimePlaygroundTitle,
+                                  style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w900,
                                     letterSpacing: 0.8,
@@ -86,30 +87,37 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
                                   ),
                                 ),
                               ),
-                              const Spacer(),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: ctrl.mood == MascotMood.angry
-                                      ? c.coral
-                                      : c.lime,
-                                  borderRadius: BorderRadius.circular(99),
-                                  border: Border.all(
-                                    color: c.border,
-                                    width: 1.2,
-                                  ),
-                                ),
-                                child: Text(
-                                  ctrl.mood.name.toUpperCase(),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w900,
-                                    color: ctrl.mood == MascotMood.angry
-                                        ? Colors.white
-                                        : const Color(0xFF151518),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: ctrl.mood == MascotMood.angry
+                                          ? c.coral
+                                          : c.lime,
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(
+                                        color: c.border,
+                                        width: 1.2,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      s.buddyBadge(ctrl.mood),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w900,
+                                        color: ctrl.mood == MascotMood.angry
+                                            ? Colors.white
+                                            : const Color(0xFF151518),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -126,7 +134,7 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
                                 children: [
                                   Expanded(
                                     child: _MeterPill(
-                                      label: 'HAPPINESS',
+                                      label: s.happinessMeter,
                                       value: ctrl.buddyBond,
                                       fill: c.lime,
                                     ),
@@ -134,7 +142,7 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: _MeterPill(
-                                      label: 'RAGE METER',
+                                      label: s.rageMeter,
                                       value: ctrl.annoyance,
                                       fill: c.coral,
                                     ),
@@ -148,19 +156,19 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
                                 children: [
                                   _handChip(
                                     HandInteractionMode.slime,
-                                    '🫧 Slime Pull',
+                                    s.handSlime,
                                     c,
                                   ),
                                   const SizedBox(width: 6),
                                   _handChip(
                                     HandInteractionMode.scratch,
-                                    '🐾 Scratch',
+                                    s.handScratch,
                                     c,
                                   ),
                                   const SizedBox(width: 6),
                                   _handChip(
                                     HandInteractionMode.punch,
-                                    '🥊 Strike',
+                                    s.handPunch,
                                     c,
                                   ),
                                 ],
@@ -194,8 +202,7 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
                                           horizontal: 14,
                                           vertical: 11,
                                         ),
-                                        hintText:
-                                            'Say or nag something to Nudge...',
+                                        hintText: s.talkHint,
                                         hintStyle: TextStyle(
                                           fontSize: 12.5,
                                           color: c.inkMuted,
@@ -237,9 +244,9 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
                                           width: 1.3,
                                         ),
                                       ),
-                                      child: const Text(
-                                        'Say',
-                                        style: TextStyle(
+                                      child: Text(
+                                        s.sayButton,
+                                        style: const TextStyle(
                                           fontSize: 12.5,
                                           fontWeight: FontWeight.w900,
                                           color: Color(0xFF151518),
@@ -252,7 +259,7 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
 
                               const SizedBox(height: 14),
                               Text(
-                                'TRY AN EXPRESSION',
+                                s.tryExpressionHeader,
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w900,
@@ -267,7 +274,7 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
                                 children: [
                                   _emotePill(
                                     '😊',
-                                    'Happy',
+                                    s.emoteHappy,
                                     MascotMood.happy,
                                     '😊',
                                     ctrl,
@@ -275,7 +282,7 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
                                   ),
                                   _emotePill(
                                     '🙂',
-                                    'Smile',
+                                    s.emoteSmile,
                                     MascotMood.celebrate,
                                     '✨',
                                     ctrl,
@@ -283,7 +290,7 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
                                   ),
                                   _emotePill(
                                     '😂',
-                                    'Laugh',
+                                    s.emoteLaugh,
                                     MascotMood.laugh,
                                     '😂',
                                     ctrl,
@@ -291,7 +298,7 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
                                   ),
                                   _emotePill(
                                     '😡',
-                                    'Angry',
+                                    s.emoteAngry,
                                     MascotMood.angry,
                                     '💢',
                                     ctrl,
@@ -299,7 +306,7 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
                                   ),
                                   _emotePill(
                                     '😍',
-                                    'Love',
+                                    s.emoteLove,
                                     MascotMood.love,
                                     '♥',
                                     ctrl,
@@ -307,7 +314,7 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
                                   ),
                                   _emotePill(
                                     '😳',
-                                    'Shy',
+                                    s.emoteShy,
                                     MascotMood.shy,
                                     '🌸',
                                     ctrl,
@@ -315,7 +322,7 @@ class _SlimePlaygroundPageState extends State<SlimePlaygroundPage> {
                                   ),
                                   _emotePill(
                                     '😴',
-                                    'Sleepy',
+                                    s.emoteSleepy,
                                     MascotMood.sleeping,
                                     '💤',
                                     ctrl,

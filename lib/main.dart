@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'screens/home_shell.dart';
+import 'screens/language_picker_screen.dart';
 import 'state/nudge_controller.dart';
 import 'theme/nudge_theme.dart';
 
@@ -21,13 +22,15 @@ class NudgeApp extends StatelessWidget {
       animation: controller,
       builder: (context, _) {
         return MaterialApp(
-          title: 'Nudge',
+          title: controller.strings.appTitle,
           debugShowCheckedModeBanner: false,
           theme: NudgeTheme.build(false),
           darkTheme: NudgeTheme.build(true),
           themeMode:
               controller.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-          home: HomeShell(controller: controller),
+          home: controller.hasSelectedLanguage
+              ? HomeShell(controller: controller)
+              : LanguagePickerScreen(controller: controller),
         );
       },
     );

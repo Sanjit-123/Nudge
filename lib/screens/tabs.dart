@@ -19,6 +19,7 @@ class TodayTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.nudgeColors;
+    final s = controller.strings;
     final openTodos = controller.todos.where((t) => !t.isDone).take(4).toList();
     final upcomingReminders =
         controller.reminders.where((r) => !r.isCompleted).take(2).toList();
@@ -40,21 +41,21 @@ class TodayTab extends StatelessWidget {
         Row(
           children: [
             _StatTile(
-              label: 'OPEN TASKS',
+              label: s.statOpenTasks,
               value: '${controller.openTodoCount}',
               accent: c.lime,
               onTap: () => onJumpToTab(1),
             ),
             const SizedBox(width: 10),
             _StatTile(
-              label: 'NUDGES',
+              label: s.statNudges,
               value: '${controller.pendingReminderCount}',
               accent: c.butter,
               onTap: () => onJumpToTab(2),
             ),
             const SizedBox(width: 10),
             _StatTile(
-              label: 'SNOOZES',
+              label: s.statSnoozes,
               value: '${controller.totalSnoozes}',
               accent: c.coral,
               darkTextOnAccent: false,
@@ -67,8 +68,8 @@ class TodayTab extends StatelessWidget {
         // Next Alarm Card
         if (nextAlarm != null) ...[
           _SectionHeader(
-            title: 'NEXT ALARM',
-            actionLabel: 'Test Ring',
+            title: s.nextAlarmHeader,
+            actionLabel: s.testRing,
             onAction: controller.triggerDemoAlarm,
           ),
           const SizedBox(height: 8),
@@ -102,7 +103,7 @@ class TodayTab extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${nextAlarm.formattedTime12} ${nextAlarm.period}',
+                          s.formatTime(nextAlarm),
                           style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.w900,
@@ -131,20 +132,21 @@ class TodayTab extends StatelessWidget {
 
         // Priority To-Dos
         _SectionHeader(
-          title: 'ON YOUR PLATE',
-          actionLabel: '+ Add',
+          title: s.onYourPlate,
+          actionLabel: s.addAction,
           onAction: () => showAddItemSheet(context, controller, initialTab: 0),
         ),
         const SizedBox(height: 8),
         if (openTodos.isEmpty)
           _EmptyCard(
-            message: 'Nothing left! Go celebrate or invent new stress.',
+            message: s.emptyTodayTodos,
             emoji: '✨',
           )
         else
           ...openTodos.map(
             (t) => TodoCard(
               item: t,
+              strings: s,
               onToggle: () => controller.toggleTodo(t.id),
               onDelete: () => controller.deleteTodo(t.id),
             ),
@@ -152,20 +154,21 @@ class TodayTab extends StatelessWidget {
 
         const SizedBox(height: 14),
         _SectionHeader(
-          title: 'COMING NUDGES',
-          actionLabel: '+ Add',
+          title: s.comingNudges,
+          actionLabel: s.addAction,
           onAction: () => showAddItemSheet(context, controller, initialTab: 1),
         ),
         const SizedBox(height: 8),
         if (upcomingReminders.isEmpty)
           _EmptyCard(
-            message: 'No pending reminders. Living purely on vibes.',
+            message: s.emptyTodayNudges,
             emoji: '🫥',
           )
         else
           ...upcomingReminders.map(
             (r) => ReminderCard(
               item: r,
+              strings: s,
               onComplete: () => controller.completeReminder(r.id),
               onSnooze: () => controller.snoozeReminder(r.id),
               onDelete: () => controller.deleteReminder(r.id),
@@ -190,6 +193,7 @@ class _TodosTabState extends State<TodosTab> {
   @override
   Widget build(BuildContext context) {
     final c = context.nudgeColors;
+    final s = widget.controller.strings;
     final items = widget.controller.todos.where((t) {
       if (_filter == 1) return !t.isDone;
       if (_filter == 2) return t.isDone;
@@ -199,19 +203,19 @@ class _TodosTabState extends State<TodosTab> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
       children: [
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            _filterPill(0, 'All', c),
-            const SizedBox(width: 8),
-            _filterPill(1, 'Active (${widget.controller.openTodoCount})', c),
-            const SizedBox(width: 8),
-            _filterPill(2, 'Done (${widget.controller.doneTodoCount})', c),
-            const Spacer(),
+            _filterPill(0, s.filterAll, c),
+            _filterPill(1, s.filterActive(widget.controller.openTodoCount), c),
+            _filterPill(2, s.filterDone(widget.controller.doneTodoCount), c),
             if (widget.controller.doneTodoCount > 0)
               TextButton(
                 onPressed: widget.controller.clearCompletedTodos,
                 child: Text(
-                  'Sweep',
+                  s.sweep,
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     color: c.coral,
@@ -223,15 +227,14 @@ class _TodosTabState extends State<TodosTab> {
         const SizedBox(height: 12),
         if (items.isEmpty)
           _EmptyCard(
-            message: _filter == 2
-                ? 'Zero finished tasks yet. No pressure (a little pressure).'
-                : 'List is empty. Tap + or tell Nudge what to track.',
+            message: _filter == 2 ? s.emptyDoneTodos : s.emptyAllTodos,
             emoji: '📝',
           )
         else
           ...items.map(
             (t) => TodoCard(
               item: t,
+              strings: s,
               onToggle: () => widget.controller.toggleTodo(t.id),
               onDelete: () => widget.controller.deleteTodo(t.id),
             ),
@@ -271,6 +274,7 @@ class RemindersTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.nudgeColors;
+    final s = controller.strings;
     final items = controller.reminders;
 
     return ListView(
@@ -293,9 +297,10 @@ class RemindersTab extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  controller.sequentialRemindersEnabled
-                      ? 'Sequential routine active • every ${controller.sequentialIntervalMinutes}m'
-                      : 'Sequential interval routine is off',
+                  s.sequentialBanner(
+                    controller.sequentialRemindersEnabled,
+                    controller.sequentialIntervalMinutes,
+                  ),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -308,7 +313,7 @@ class RemindersTab extends StatelessWidget {
               GestureDetector(
                 onTap: () => showSettingsSheet(context, controller),
                 child: Text(
-                  'Settings',
+                  s.settingsTooltip,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w900,
@@ -330,27 +335,27 @@ class RemindersTab extends StatelessWidget {
             children: [
               _quickPreset(
                 context,
-                '+ Drink Water (10m)',
+                s.quickDrinkWater,
                 () => controller.addReminder(
-                  'Drink a glass of water',
+                  s.quickDrinkWaterBody,
                   DateTime.now().add(const Duration(minutes: 10)),
                 ),
                 c,
               ),
               _quickPreset(
                 context,
-                '+ Eye Break (20m)',
+                s.quickEyeBreak,
                 () => controller.addReminder(
-                  'Look away from screen for 20s',
+                  s.quickEyeBreakBody,
                   DateTime.now().add(const Duration(minutes: 20)),
                 ),
                 c,
               ),
               _quickPreset(
                 context,
-                '+ Test Nudge (5s)',
+                s.quickTestNudge,
                 () => controller.addReminder(
-                  'Blink twice. This is your 5-second test nudge.',
+                  s.quickTestNudgeBody,
                   DateTime.now().add(const Duration(seconds: 5)),
                 ),
                 c,
@@ -361,13 +366,14 @@ class RemindersTab extends StatelessWidget {
         const SizedBox(height: 14),
         if (items.isEmpty)
           _EmptyCard(
-            message: 'No reminders set. Boldly trusting your brain?',
+            message: s.emptyReminders,
             emoji: '🧠',
           )
         else
           ...items.map(
             (r) => ReminderCard(
               item: r,
+              strings: s,
               onComplete: () => controller.completeReminder(r.id),
               onSnooze: () => controller.snoozeReminder(r.id),
               onDelete: () => controller.deleteReminder(r.id),
@@ -412,6 +418,7 @@ class AlarmsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.nudgeColors;
+    final s = controller.strings;
     final alarms = controller.alarms;
 
     return ListView(
@@ -426,25 +433,25 @@ class AlarmsTab extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: c.border, width: 1.5),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(
+                const Icon(
                   Icons.notifications_active_rounded,
                   color: Color(0xFF151518),
                   size: 20,
                 ),
-                SizedBox(width: 10),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Test Ringing Alarm Now (Preview Mascot Meltdown)',
-                    style: TextStyle(
+                    s.testAlarmBanner,
+                    style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                       color: Color(0xFF151518),
                     ),
                   ),
                 ),
-                Icon(
+                const Icon(
                   Icons.play_arrow_rounded,
                   color: Color(0xFF151518),
                 ),
@@ -455,13 +462,14 @@ class AlarmsTab extends StatelessWidget {
         const SizedBox(height: 14),
         if (alarms.isEmpty)
           _EmptyCard(
-            message: 'Zero alarms. Living life completely unscheduled.',
+            message: s.emptyAlarms,
             emoji: '⏰',
           )
         else
           ...alarms.map(
             (a) => AlarmCard(
               alarm: a,
+              strings: s,
               onToggle: () => controller.toggleAlarm(a.id),
               onCycleRoast: () => controller.cycleAlarmRoast(a.id),
               onRingTest: () => controller.triggerAlarmNow(a),

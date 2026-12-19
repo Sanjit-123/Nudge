@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import '../l10n/app_strings.dart';
 import '../models/nudge_models.dart';
 import '../theme/nudge_theme.dart';
 
@@ -9,11 +9,13 @@ class TodoCard extends StatelessWidget {
     required this.item,
     required this.onToggle,
     required this.onDelete,
+    this.strings = const AppStrings(AppLanguage.en),
   });
 
   final TodoItem item;
   final VoidCallback onToggle;
   final VoidCallback onDelete;
+  final AppStrings strings;
 
   @override
   Widget build(BuildContext context) {
@@ -98,9 +100,9 @@ class TodoCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(99),
                     border: Border.all(color: c.border, width: 1),
                   ),
-                  child: const Text(
-                    'URGENT',
-                    style: TextStyle(
+                  child: Text(
+                    strings.urgentBadge,
+                    style: const TextStyle(
                       fontSize: 9.5,
                       fontWeight: FontWeight.w900,
                       color: Colors.white,
@@ -123,24 +125,14 @@ class ReminderCard extends StatelessWidget {
     required this.onComplete,
     required this.onSnooze,
     required this.onDelete,
+    this.strings = const AppStrings(AppLanguage.en),
   });
 
   final ReminderItem item;
   final VoidCallback onComplete;
   final VoidCallback onSnooze;
   final VoidCallback onDelete;
-
-  String _relativeLabel(DateTime target) {
-    final diff = target.difference(DateTime.now());
-    if (diff.isNegative) {
-      final mins = diff.inMinutes.abs();
-      return mins < 1 ? 'Due right now' : 'Late by ${mins}m';
-    }
-    if (diff.inMinutes < 1) return 'In <1m';
-    if (diff.inMinutes < 60) return 'In ${diff.inMinutes}m';
-    if (diff.inHours < 24) return 'In ${diff.inHours}h ${diff.inMinutes % 60}m';
-    return DateFormat('EEE, h:mm a').format(target);
-  }
+  final AppStrings strings;
 
   @override
   Widget build(BuildContext context) {
@@ -198,8 +190,8 @@ class ReminderCard extends StatelessWidget {
                         ),
                         child: Text(
                           item.isCompleted
-                              ? 'HANDLED'
-                              : _relativeLabel(item.scheduledAt),
+                              ? strings.handledBadge
+                              : strings.relativeReminderLabel(item.scheduledAt),
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
@@ -221,7 +213,10 @@ class ReminderCard extends StatelessWidget {
                             border: Border.all(color: c.border, width: 1),
                           ),
                           child: Text(
-                            'SEQ ${item.sequenceStep ?? ''}/5 • ${item.intervalMinutes ?? 30}m',
+                            strings.seqBadge(
+                              item.sequenceStep,
+                              item.intervalMinutes ?? 30,
+                            ),
                             style: TextStyle(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w800,
@@ -231,7 +226,7 @@ class ReminderCard extends StatelessWidget {
                         ),
                       if (item.snoozeCount > 0)
                         Text(
-                          '• snoozed ${item.snoozeCount}x',
+                          strings.snoozedCountLabel(item.snoozeCount),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -254,7 +249,7 @@ class ReminderCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    DateFormat('MMM d • h:mm a').format(item.scheduledAt),
+                    strings.formatDateTimeShort(item.scheduledAt),
                     style: TextStyle(
                       fontSize: 12,
                       color: c.inkMuted,
@@ -266,7 +261,7 @@ class ReminderCard extends StatelessWidget {
             ),
             if (!item.isCompleted) ...[
               IconButton(
-                tooltip: 'Snooze +10m',
+                tooltip: strings.snoozeTooltip,
                 onPressed: onSnooze,
                 icon: Icon(Icons.snooze_rounded, color: c.ink),
                 style: IconButton.styleFrom(
@@ -279,7 +274,7 @@ class ReminderCard extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               IconButton(
-                tooltip: 'Done',
+                tooltip: strings.doneTooltip,
                 onPressed: onComplete,
                 icon: const Icon(
                   Icons.check_rounded,
@@ -309,6 +304,7 @@ class AlarmCard extends StatelessWidget {
     required this.onCycleRoast,
     required this.onRingTest,
     required this.onDelete,
+    this.strings = const AppStrings(AppLanguage.en),
   });
 
   final AlarmItem alarm;
@@ -316,12 +312,12 @@ class AlarmCard extends StatelessWidget {
   final VoidCallback onCycleRoast;
   final VoidCallback onRingTest;
   final VoidCallback onDelete;
-
-  static const _dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  final AppStrings strings;
 
   @override
   Widget build(BuildContext context) {
     final c = context.nudgeColors;
+    final dayLabels = strings.dayLetters;
     final roastColor = switch (alarm.roastLevel) {
       RoastLevel.gentle => c.lime,
       RoastLevel.sarcastic => c.butter,
@@ -372,7 +368,7 @@ class AlarmCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    alarm.period,
+                    strings.periodForHour(alarm.hour),
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
@@ -382,7 +378,7 @@ class AlarmCard extends StatelessWidget {
                 ),
                 const Spacer(),
                 IconButton(
-                  tooltip: 'Ring this alarm now',
+                  tooltip: strings.ringAlarmNowTooltip,
                   onPressed: onRingTest,
                   icon: Icon(
                     Icons.notifications_active_outlined,
@@ -436,7 +432,7 @@ class AlarmCard extends StatelessWidget {
               children: [
                 if (alarm.repeatDays.isEmpty)
                   Text(
-                    'Once',
+                    strings.onceLabel,
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
@@ -460,9 +456,9 @@ class AlarmCard extends StatelessWidget {
                           ),
                         ),
                         child: Text(
-                          _dayLabels[i],
+                          dayLabels[i],
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 9.5,
                             fontWeight: FontWeight.w800,
                             color: active ? c.bg : c.inkMuted,
                           ),
@@ -484,7 +480,7 @@ class AlarmCard extends StatelessWidget {
                       border: Border.all(color: c.border, width: 1),
                     ),
                     child: Text(
-                      'ROAST: ${alarm.roastLevel.name.toUpperCase()}',
+                      strings.roastTag(alarm.roastLevel),
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w800,

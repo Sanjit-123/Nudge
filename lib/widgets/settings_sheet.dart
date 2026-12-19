@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/nudge_models.dart';
 import '../state/nudge_controller.dart';
 import '../theme/nudge_theme.dart';
 import 'widget_preview_sheet.dart';
@@ -28,6 +29,7 @@ class _SettingsSheet extends StatelessWidget {
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
+        final s = controller.strings;
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 32, 12, 12),
           child: Container(
@@ -57,9 +59,9 @@ class _SettingsSheet extends StatelessWidget {
                           borderRadius: BorderRadius.circular(99),
                           border: Border.all(color: c.border, width: 1.2),
                         ),
-                        child: const Text(
-                          'SETTINGS',
-                          style: TextStyle(
+                        child: Text(
+                          s.settingsHeader,
+                          style: const TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 0.8,
@@ -76,10 +78,68 @@ class _SettingsSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
 
+                  // Language Switcher Card
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: c.bg,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: c.border, width: 1.3),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.languageSettingTitle,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: c.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          s.languageSettingSubtitle,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: c.inkMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _LanguageChip(
+                                label: 'English',
+                                selected:
+                                    controller.language == AppLanguage.en,
+                                accent: c.butter,
+                                onTap: () =>
+                                    controller.setLanguage(AppLanguage.en),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _LanguageChip(
+                                label: 'தமிழ் (Tamil)',
+                                selected:
+                                    controller.language == AppLanguage.ta,
+                                accent: c.lime,
+                                onTap: () =>
+                                    controller.setLanguage(AppLanguage.ta),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
                   _SettingToggleCard(
-                    title: 'Sound Effects',
-                    subtitle:
-                        'Alarms, reminder chimes, and squishy slime toy audio.',
+                    title: s.soundSettingTitle,
+                    subtitle: s.soundSettingSubtitle,
                     value: controller.soundEnabled,
                     onChanged: controller.setSoundEnabled,
                     accent: c.butter,
@@ -87,9 +147,8 @@ class _SettingsSheet extends StatelessWidget {
                   const SizedBox(height: 10),
 
                   _SettingToggleCard(
-                    title: 'Automated Suggestions',
-                    subtitle:
-                        'Quick nudge chips, command-bar hints, and live typing suggestions.',
+                    title: s.autoSuggestionsTitle,
+                    subtitle: s.autoSuggestionsSubtitle,
                     value: controller.autoSuggestionsEnabled,
                     onChanged: controller.setAutoSuggestionsEnabled,
                     accent: c.lime,
@@ -113,7 +172,7 @@ class _SettingsSheet extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Sequential Interval Reminders',
+                                    s.seqRemindersTitle,
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w800,
@@ -122,7 +181,7 @@ class _SettingsSheet extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    'Basic wellness chain: Water → Eyes → Posture → Stretch → Breath.',
+                                    s.seqRemindersSubtitle,
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w500,
@@ -143,7 +202,7 @@ class _SettingsSheet extends StatelessWidget {
                         if (controller.sequentialRemindersEnabled) ...[
                           const SizedBox(height: 12),
                           Text(
-                            'INTERVAL BETWEEN NUDGES',
+                            s.intervalHeader,
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
@@ -175,7 +234,7 @@ class _SettingsSheet extends StatelessWidget {
                                     ),
                                   ),
                                   child: Text(
-                                    '${mins}m',
+                                    s.intervalChip(mins),
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w800,
@@ -201,9 +260,10 @@ class _SettingsSheet extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
-                              child: const Text(
-                                'RESTART SEQUENCE FROM NOW',
-                                style: TextStyle(
+                              child: Text(
+                                s.restartSeqBtn,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -217,9 +277,8 @@ class _SettingsSheet extends StatelessWidget {
                   const SizedBox(height: 10),
 
                   _SettingToggleCard(
-                    title: 'Deadpan Mascot Sass',
-                    subtitle:
-                        'Sarcastic greetings & side-eye mode (turn off for calm counts).',
+                    title: s.sassSettingTitle,
+                    subtitle: s.sassSettingSubtitle,
                     value: controller.mascotSassEnabled,
                     onChanged: controller.setMascotSassEnabled,
                     accent: c.butter,
@@ -227,8 +286,8 @@ class _SettingsSheet extends StatelessWidget {
                   const SizedBox(height: 10),
 
                   _SettingToggleCard(
-                    title: 'Dark Mode',
-                    subtitle: 'Switch between warm paper and matte charcoal.',
+                    title: s.darkModeTitle,
+                    subtitle: s.darkModeSubtitle,
                     value: controller.isDarkMode,
                     onChanged: (_) => controller.toggleDarkMode(),
                     accent: c.coral,
@@ -243,9 +302,10 @@ class _SettingsSheet extends StatelessWidget {
                         showWidgetPreviewSheet(context, controller);
                       },
                       icon: const Icon(Icons.widgets_outlined, size: 18),
-                      label: const Text(
-                        'PREVIEW ANDROID HOME WIDGETS (2×2 & 4×2)',
-                        style: TextStyle(
+                      label: Text(
+                        s.previewWidgetsBtn,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
                         ),
@@ -331,6 +391,49 @@ class _SettingToggleCard extends StatelessWidget {
               activeColor: accent,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LanguageChip extends StatelessWidget {
+  const _LanguageChip({
+    required this.label,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.nudgeColors;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? accent : c.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: c.border,
+            width: selected ? 1.6 : 1.2,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w900,
+            color: selected ? const Color(0xFF151518) : c.ink,
+          ),
         ),
       ),
     );

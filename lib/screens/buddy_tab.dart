@@ -18,6 +18,7 @@ class BuddyTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.nudgeColors;
+    final s = controller.strings;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 110),
@@ -40,25 +41,25 @@ class BuddyTab extends StatelessWidget {
                 BoxShadow(color: c.border, offset: const Offset(0, 3)),
               ],
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Text('🫧', style: TextStyle(fontSize: 20)),
-                SizedBox(width: 10),
+                const Text('🫧', style: TextStyle(fontSize: 20)),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Open Full Slime & Toy Playground Page',
-                        style: TextStyle(
+                        s.openPlaygroundTitle,
+                        style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w900,
                           color: Color(0xFF151518),
                         ),
                       ),
                       Text(
-                        'Stretch, fling, scratch, punch, drag toys & talk to Nudge',
-                        style: TextStyle(
+                        s.openPlaygroundSubtitle,
+                        style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF2B2B30),
@@ -67,7 +68,7 @@ class BuddyTab extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(
+                const Icon(
                   Icons.open_in_new_rounded,
                   size: 18,
                   color: Color(0xFF151518),
@@ -92,33 +93,40 @@ class BuddyTab extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: controller.mood == MascotMood.angry
-                          ? c.coral
-                          : c.butter,
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(color: c.border, width: 1.2),
-                    ),
-                    child: Text(
-                      controller.mood.name.toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.7,
-                        color: controller.mood == MascotMood.angry
-                            ? Colors.white
-                            : const Color(0xFF151518),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: controller.mood == MascotMood.angry
+                              ? c.coral
+                              : c.butter,
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: c.border, width: 1.2),
+                        ),
+                        child: Text(
+                          s.buddyBadge(controller.mood),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.7,
+                            color: controller.mood == MascotMood.angry
+                                ? Colors.white
+                                : const Color(0xFF151518),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   Text(
-                    'VIBE ${controller.buddyBond}%',
+                    s.vibeLabel(controller.buddyBond),
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w900,
@@ -192,7 +200,8 @@ class BuddyTab extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Drag to squish • Double-tap to flip • Hold to tickle',
+                s.stageGestureHint,
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w600,
@@ -205,7 +214,7 @@ class BuddyTab extends StatelessWidget {
 
         const SizedBox(height: 16),
         Text(
-          'CUTE EMOTES',
+          s.cuteEmotesHeader,
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w900,
@@ -218,14 +227,14 @@ class BuddyTab extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            _emotePill('😊', 'Happy', MascotMood.happy, '😊', c),
-            _emotePill('🙂', 'Smile', MascotMood.celebrate, '✨', c),
-            _emotePill('😂', 'Laugh', MascotMood.laugh, '😂', c),
-            _emotePill('😡', 'Angry', MascotMood.angry, '💢', c),
-            _emotePill('😍', 'Love', MascotMood.love, '♥', c),
-            _emotePill('😳', 'Shy', MascotMood.shy, '🌸', c),
-            _emotePill('🤭', 'Giggle', MascotMood.tickled, '😆', c),
-            _emotePill('😴', 'Sleepy', MascotMood.sleeping, '💤', c),
+            _emotePill('😊', s.emoteHappy, MascotMood.happy, '😊', c),
+            _emotePill('🙂', s.emoteSmile, MascotMood.celebrate, '✨', c),
+            _emotePill('😂', s.emoteLaugh, MascotMood.laugh, '😂', c),
+            _emotePill('😡', s.emoteAngry, MascotMood.angry, '💢', c),
+            _emotePill('😍', s.emoteLove, MascotMood.love, '♥', c),
+            _emotePill('😳', s.emoteShy, MascotMood.shy, '🌸', c),
+            _emotePill('🤭', s.emoteGiggle, MascotMood.tickled, '😆', c),
+            _emotePill('😴', s.emoteSleepy, MascotMood.sleeping, '💤', c),
           ],
         ),
       ],

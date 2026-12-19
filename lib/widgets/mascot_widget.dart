@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
 import '../models/nudge_models.dart';
 import '../theme/nudge_theme.dart';
 
@@ -10,6 +11,7 @@ class MascotStage extends StatefulWidget {
     required this.mood,
     required this.speech,
     required this.onPoke,
+    this.strings = const AppStrings(AppLanguage.en),
     this.onDoubleTap,
     this.onTickle,
     this.onSquishRelease,
@@ -20,6 +22,7 @@ class MascotStage extends StatefulWidget {
   final MascotMood mood;
   final String speech;
   final VoidCallback onPoke;
+  final AppStrings strings;
   final VoidCallback? onDoubleTap;
   final VoidCallback? onTickle;
   final VoidCallback? onSquishRelease;
@@ -235,7 +238,7 @@ class _MascotStageState extends State<MascotStage>
                                 border: Border.all(color: c.border, width: 1),
                               ),
                               child: Text(
-                                _moodLabel(widget.mood),
+                                widget.strings.moodLabel(widget.mood),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -252,7 +255,7 @@ class _MascotStageState extends State<MascotStage>
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'TAP ME',
+                            widget.strings.tapMe,
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
@@ -289,7 +292,7 @@ class _MascotStageState extends State<MascotStage>
                       if (!widget.compact) ...[
                         const SizedBox(height: 8),
                         Text(
-                          'Drag to squish • Double-tap to flip • Hold to tickle',
+                          widget.strings.stageGestureHint,
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
@@ -329,43 +332,6 @@ class _MascotStageState extends State<MascotStage>
       case MascotMood.dizzy:
       case MascotMood.idle:
         return c.butter;
-    }
-  }
-
-  String _moodLabel(MascotMood mood) {
-    switch (mood) {
-      case MascotMood.idle:
-        return 'NUDGE • ON DUTY';
-      case MascotMood.judging:
-        return 'SIDE-EYE MODE';
-      case MascotMood.alarm:
-        return 'PANIC SIREN';
-      case MascotMood.celebrate:
-        return 'TINY CLAP';
-      case MascotMood.sleeping:
-        return 'DOZING OFF';
-      case MascotMood.dramatic:
-        return 'MELTED';
-      case MascotMood.poked:
-        return 'BOOPED';
-      case MascotMood.listening:
-        return 'ALL EARS';
-      case MascotMood.tickled:
-        return 'GIGGLING';
-      case MascotMood.love:
-        return 'HEART EYES';
-      case MascotMood.hyper:
-        return 'CAFFEINATED';
-      case MascotMood.shy:
-        return 'BASHFUL';
-      case MascotMood.angry:
-        return 'FUMING MAD';
-      case MascotMood.happy:
-        return 'HAPPY VIBES';
-      case MascotMood.laugh:
-        return 'CRACKING UP';
-      case MascotMood.dizzy:
-        return 'BONKED';
     }
   }
 }

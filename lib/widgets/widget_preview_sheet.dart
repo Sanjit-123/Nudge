@@ -33,6 +33,7 @@ class _WidgetPreviewSheet extends StatelessWidget {
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
+        final s = controller.strings;
         final openTodos =
             controller.todos.where((t) => !t.isDone).take(2).toList();
         final enabledAlarms =
@@ -41,8 +42,8 @@ class _WidgetPreviewSheet extends StatelessWidget {
                 (a, b) => a.nextOccurrence().compareTo(b.nextOccurrence()),
               );
         final nextAlarm = enabledAlarms.isNotEmpty
-            ? '${enabledAlarms.first.formattedTime12} ${enabledAlarms.first.period}'
-            : 'NO ALARM';
+            ? s.formatTime(enabledAlarms.first)
+            : s.noAlarmText;
 
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 32, 12, 12),
@@ -73,9 +74,9 @@ class _WidgetPreviewSheet extends StatelessWidget {
                           borderRadius: BorderRadius.circular(99),
                           border: Border.all(color: c.border, width: 1.2),
                         ),
-                        child: const Text(
-                          'ANDROID HOME WIDGETS',
-                          style: TextStyle(
+                        child: Text(
+                          s.androidWidgetsHeader,
+                          style: const TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 0.7,
@@ -92,7 +93,7 @@ class _WidgetPreviewSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Interactive preview — tap the blob or check a task right inside either widget.',
+                    s.androidWidgetsSubtitle,
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -113,7 +114,7 @@ class _WidgetPreviewSheet extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _sizeHeader('4×2 ASSISTANT WIDGET', isAndroid, () {
+                        _sizeHeader(s.widget4x2Header, s.pinToHome, isAndroid, () {
                           HomeWidgetService.requestPinWidget(wide: true);
                         }, c),
                         const SizedBox(height: 8),
@@ -123,7 +124,7 @@ class _WidgetPreviewSheet extends StatelessWidget {
                           openTodos: openTodos,
                         ),
                         const SizedBox(height: 18),
-                        _sizeHeader('2×2 COMPACT WIDGET', isAndroid, () {
+                        _sizeHeader(s.widget2x2Header, s.pinToHome, isAndroid, () {
                           HomeWidgetService.requestPinWidget(wide: false);
                         }, c),
                         const SizedBox(height: 8),
@@ -139,9 +140,7 @@ class _WidgetPreviewSheet extends StatelessWidget {
 
                   const SizedBox(height: 12),
                   Text(
-                    isAndroid
-                        ? 'Tip: Long-press your Android home screen → Widgets → Nudge, or tap Pin above.'
-                        : 'On an Android phone, long-press your home screen → Widgets → Nudge to pin either 2×2 or 4×2.',
+                    s.widgetBottomTip(isAndroid),
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
@@ -159,6 +158,7 @@ class _WidgetPreviewSheet extends StatelessWidget {
 
   Widget _sizeHeader(
     String title,
+    String pinLabel,
     bool isAndroid,
     VoidCallback onPin,
     NudgeColors c,
@@ -189,9 +189,9 @@ class _WidgetPreviewSheet extends StatelessWidget {
                 borderRadius: BorderRadius.circular(99),
                 border: Border.all(color: c.border, width: 1),
               ),
-              child: const Text(
-                'PIN TO HOME',
-                style: TextStyle(
+              child: Text(
+                pinLabel,
+                style: const TextStyle(
                   fontSize: 9.5,
                   fontWeight: FontWeight.w900,
                   color: Color(0xFF151518),
@@ -279,7 +279,7 @@ class _CompactWidgetMock extends StatelessWidget {
                       ),
                     ),
                     child: Text(
-                      '${controller.openTodoCount} TODO',
+                      controller.strings.widgetTodoBadge(controller.openTodoCount),
                       style: const TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.w900,
@@ -435,7 +435,7 @@ class _WideWidgetMock extends StatelessWidget {
                 const SizedBox(height: 8),
                 if (openTodos.isEmpty)
                   _widgetTaskRow(
-                    title: 'Zero tasks! Go touch grass.',
+                    title: controller.strings.widgetZeroTasks,
                     done: true,
                     onTap: null,
                     c: c,

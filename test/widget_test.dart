@@ -11,7 +11,7 @@ import 'package:nudge_app/widgets/slime_sandbox.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('CommandParser detects alarms, reminders, and high-priority todos', () {
+  test('CommandParser detects alarms, reminders, and high-priority todos in English and Tamil', () {
     final alarm = CommandParser.parse('alarm 7:30 am wake up');
     expect(alarm.type, ParsedIntentType.alarm);
     expect(alarm.hour, 7);
@@ -27,6 +27,28 @@ void main() {
     expect(todo.type, ParsedIntentType.todo);
     expect(todo.title, 'Buy oat milk');
     expect(todo.priority, TodoPriority.high);
+
+    final taAlarm = CommandParser.parse(
+      'அலாரம் 6:45 காலை எழுப்பு',
+      lang: AppLanguage.ta,
+    );
+    expect(taAlarm.type, ParsedIntentType.alarm);
+    expect(taAlarm.hour, 6);
+    expect(taAlarm.minute, 45);
+
+    final taReminder = CommandParser.parse(
+      '15 நிமிடத்தில் நினைவூட்டு தண்ணீர் குடி',
+      lang: AppLanguage.ta,
+    );
+    expect(taReminder.type, ParsedIntentType.reminder);
+    expect(taReminder.scheduledAt, isNotNull);
+
+    final taTodo = CommandParser.parse(
+      'பால் வாங்கு !அவசரம்',
+      lang: AppLanguage.ta,
+    );
+    expect(taTodo.type, ParsedIntentType.todo);
+    expect(taTodo.priority, TodoPriority.high);
   });
 
   test('SoundService synthesizes valid PCM WAV audio for alarms, chimes, and toys', () {
@@ -44,7 +66,7 @@ void main() {
     }
   });
 
-  testWidgets('NudgeApp renders cleanly on phone viewport and handles interactions', (
+  testWidgets('NudgeApp asks language first and switches cleanly between English and Tamil', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -59,6 +81,13 @@ void main() {
     await controller.init();
 
     await tester.pumpWidget(NudgeApp(controller: controller));
+    await tester.pump();
+
+    // First-launch Language Picker shown first
+    expect(find.byKey(const ValueKey('lang_pick_ta')), findsOneWidget);
+    expect(find.byKey(const ValueKey('lang_pick_en')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('lang_pick_en')));
     await tester.pump();
 
     expect(find.text('NUDGE.'), findsOneWidget);
@@ -171,13 +200,31 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump();
 
-    // Trigger ringing alarm overlay
+    // Switch language to Tamil via Settings & verify full Tamil localization
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('தமிழ் (Tamil)'));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(controller.language, AppLanguage.ta);
+    expect(find.text('நட்ஜ்.'), findsOneWidget);
+    expect(find.text('இன்று'), findsOneWidget);
+    expect(find.text('வேலை'), findsOneWidget);
+    expect(find.text('நினைவு'), findsOneWidget);
+    expect(find.text('அலாரம்'), findsOneWidget);
+    expect(find.text('நண்பன்'), findsOneWidget);
+
+    // Trigger ringing alarm overlay in Tamil
     controller.triggerDemoAlarm();
     await tester.pump();
-    expect(find.text('I AM AWAKE (STOP YELLING)'), findsOneWidget);
+    expect(find.text('நான் எழுந்திட்டேன் (கத்துறத நிறுத்து)'), findsOneWidget);
 
     // Dismiss ringing alarm
-    await tester.tap(find.text('I AM AWAKE (STOP YELLING)'));
+    await tester.tap(find.text('நான் எழுந்திட்டேன் (கத்துறத நிறுத்து)'));
     await tester.pump();
     expect(controller.mood, MascotMood.celebrate);
 

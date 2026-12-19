@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../l10n/app_strings.dart';
 import '../models/nudge_models.dart';
 import 'nudge_humor.dart';
 
 const _kTodosStorageKey = 'nudge_todos_v1';
+const _kLanguageStorageKey = 'nudge_language_v1';
 const _kCompactProvider = 'com.nudge.nudge_app.NudgeCompactWidgetProvider';
 const _kWideProvider = 'com.nudge.nudge_app.NudgeWideWidgetProvider';
 
@@ -13,10 +15,24 @@ const _kWideProvider = 'com.nudge.nudge_app.NudgeWideWidgetProvider';
 Future<void> nudgeWidgetBackgroundCallback(Uri? uri) async {
   if (uri == null) return;
   try {
+    final prefs = await SharedPreferences.getInstance();
+    final lang = prefs.getString(_kLanguageStorageKey) == 'ta'
+        ? AppLanguage.ta
+        : AppLanguage.en;
+    final strings = AppStrings(lang);
+
     if (uri.host == 'poke') {
-      final quip = NudgeHumor.onPoke(1);
+      final quip = NudgeHumor.onPoke(1, lang: lang);
       await HomeWidget.saveWidgetData<String>('mood', MascotMood.poked.name);
+      await HomeWidget.saveWidgetData<String>(
+        'mood_badge',
+        strings.buddyBadge(MascotMood.poked),
+      );
       await HomeWidget.saveWidgetData<String>('quip', quip);
+      await HomeWidget.saveWidgetData<String>(
+        'zero_tasks',
+        strings.widgetZeroTasks,
+      );
       await HomeWidgetService.refreshAndroidWidgets();
       return;
     }
@@ -25,7 +41,6 @@ Future<void> nudgeWidgetBackgroundCallback(Uri? uri) async {
       final id = uri.queryParameters['id'];
       if (id == null || id.isEmpty) return;
 
-      final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_kTodosStorageKey);
       if (raw == null) return;
 
@@ -52,13 +67,18 @@ Future<void> nudgeWidgetBackgroundCallback(Uri? uri) async {
       final openTodos = list.where((t) => !t.isDone).toList();
       final mood = nextDone ? MascotMood.celebrate : MascotMood.judging;
       final quip = nextDone
-          ? NudgeHumor.onTodoCompleted(current.title, openTodos.length)
-          : NudgeHumor.onTodoUnchecked();
+          ? NudgeHumor.onTodoCompleted(
+              current.title,
+              openTodos.length,
+              lang: lang,
+            )
+          : NudgeHumor.onTodoUnchecked(lang: lang);
 
       await HomeWidgetService.writeWidgetSnapshot(
         mood: mood,
         quip: quip,
         openTodos: openTodos,
+        lang: lang,
       );
       await HomeWidgetService.refreshAndroidWidgets();
     }
@@ -115,21 +135,24 @@ class HomeWidgetService {
     required String speech,
     required List<TodoItem> todos,
     required List<AlarmItem> alarms,
+    AppLanguage lang = AppLanguage.en,
   }) async {
     if (!_isAndroid) return;
     try {
+      final strings = AppStrings(lang);
       final openTodos = todos.where((t) => !t.isDone).toList();
       final enabledAlarms = alarms.where((a) => a.isEnabled).toList()
         ..sort((a, b) => a.nextOccurrence().compareTo(b.nextOccurrence()));
       final nextAlarmText = enabledAlarms.isNotEmpty
-          ? '${enabledAlarms.first.formattedTime12} ${enabledAlarms.first.period}'
-          : 'NO ALARM';
+          ? strings.formatTime(enabledAlarms.first)
+          : strings.noAlarmText;
 
       await HomeWidget.saveWidgetData<String>('next_alarm', nextAlarmText);
       await writeWidgetSnapshot(
         mood: mood,
         quip: speech,
         openTodos: openTodos,
+        lang: lang,
       );
       await refreshAndroidWidgets();
     } catch (_) {}
@@ -139,10 +162,24 @@ class HomeWidgetService {
     required MascotMood mood,
     required String quip,
     required List<TodoItem> openTodos,
+    AppLanguage lang = AppLanguage.en,
   }) async {
+    final strings = AppStrings(lang);
     await HomeWidget.saveWidgetData<String>('mood', mood.name);
+    await HomeWidget.saveWidgetData<String>(
+      'mood_badge',
+      strings.buddyBadge(mood),
+    );
     await HomeWidget.saveWidgetData<String>('quip', quip);
     await HomeWidget.saveWidgetData<int>('open_todos', openTodos.length);
+    await HomeWidget.saveWidgetData<String>(
+      'todo_badge',
+      strings.widgetTodoBadge(openTodos.length),
+    );
+    await HomeWidget.saveWidgetData<String>(
+      'zero_tasks',
+      strings.widgetZeroTasks,
+    );
 
     if (openTodos.isNotEmpty) {
       await HomeWidget.saveWidgetData<String>('todo1_id', openTodos[0].id);

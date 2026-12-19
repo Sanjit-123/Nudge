@@ -45,13 +45,15 @@ class NudgeCompactWidgetProvider : HomeWidgetProvider() {
             ?: "Tap me."
         val nextAlarm = widgetData.getString("next_alarm", "NO ALARM") ?: "NO ALARM"
         val openCount = widgetData.getInt("open_todos", 0)
+        val todoBadge = widgetData.getString("todo_badge", "$openCount TODO")
+            ?: "$openCount TODO"
 
         for (widgetId in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.nudge_widget_compact).apply {
                 setImageViewResource(R.id.compact_mascot, resolveMascotDrawable(mood))
                 setTextViewText(R.id.compact_quip, quip)
                 setTextViewText(R.id.compact_alarm_pill, nextAlarm)
-                setTextViewText(R.id.compact_tasks_pill, "$openCount TODO")
+                setTextViewText(R.id.compact_tasks_pill, todoBadge)
 
                 val openAppIntent = HomeWidgetLaunchIntent.getActivity(
                     context,
@@ -80,9 +82,13 @@ class NudgeWideWidgetProvider : HomeWidgetProvider() {
         widgetData: SharedPreferences,
     ) {
         val mood = widgetData.getString("mood", "idle") ?: "idle"
+        val moodBadge = widgetData.getString("mood_badge", null)
+            ?: resolveMoodBadge(mood)
         val quip = widgetData.getString("quip", "Morning. Waiting on your productivity.")
             ?: "Waiting on your productivity."
         val nextAlarm = widgetData.getString("next_alarm", "NO ALARM") ?: "NO ALARM"
+        val zeroTasksText = widgetData.getString("zero_tasks", "Zero tasks! Go touch grass.")
+            ?: "Zero tasks! Go touch grass."
 
         val todo1Id = widgetData.getString("todo1_id", "") ?: ""
         val todo1Title = widgetData.getString("todo1_title", "") ?: ""
@@ -95,7 +101,7 @@ class NudgeWideWidgetProvider : HomeWidgetProvider() {
         for (widgetId in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.nudge_widget_wide).apply {
                 setImageViewResource(R.id.wide_mascot, resolveMascotDrawable(mood))
-                setTextViewText(R.id.wide_mood_badge, resolveMoodBadge(mood))
+                setTextViewText(R.id.wide_mood_badge, moodBadge)
                 setTextViewText(R.id.wide_alarm_pill, "⏰ $nextAlarm")
                 setTextViewText(R.id.wide_quip, quip)
 
@@ -139,7 +145,7 @@ class NudgeWideWidgetProvider : HomeWidgetProvider() {
                     }
                 } else {
                     setViewVisibility(R.id.wide_todo_1_row, View.VISIBLE)
-                    setTextViewText(R.id.wide_todo_1_text, "Zero tasks! Go touch grass.")
+                    setTextViewText(R.id.wide_todo_1_text, zeroTasksText)
                     setTextViewText(R.id.wide_todo_1_check, "★")
                 }
 

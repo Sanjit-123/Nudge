@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+enum AppLanguage { en, ta }
+
 enum TodoPriority { low, normal, high }
 
 enum RoastLevel { gentle, sarcastic, meltdown }
