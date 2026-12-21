@@ -23,7 +23,31 @@ jobs:
       - run: flutter pub get
       - run: flutter test
       - run: flutter build apk --release
-      - run: cp build/app/outputs/flutter-apk/app-release.apk Nudge-Android.apk
+      - name: Align, Release-Sign & Verify APK
+        run: |
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+          echo "Using build-tools: $BUILD_TOOLS"
+          keytool -genkeypair \
+            -keystore "$RUNNER_TEMP/nudge-release.jks" \
+            -alias nudge \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass nudge2026 -keypass nudge2026 \
+            -dname "CN=Nudge App, OU=Mobile, O=Nudge, L=Chennai, ST=TN, C=IN"
+          "$BUILD_TOOLS/zipalign" -f -p 4 \
+            build/app/outputs/flutter-apk/app-release.apk \
+            "$RUNNER_TEMP/app-release-aligned.apk"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$RUNNER_TEMP/nudge-release.jks" \
+            --ks-key-alias nudge \
+            --ks-pass pass:nudge2026 \
+            --key-pass pass:nudge2026 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out Nudge-Android.apk \
+            "$RUNNER_TEMP/app-release-aligned.apk"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs Nudge-Android.apk
+          "$BUILD_TOOLS/aapt2" dump badging Nudge-Android.apk | head -n 20
       - uses: actions/upload-artifact@v4
         with:
           name: nudge-android-apk
@@ -34,7 +58,7 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: Nudge Android APK (Build #${{ github.run_number }})
           body: |
-            Direct Android APK installer for **Nudge** (English & தமிழ், opening splash animation, sound effects, Slime Playground, alarms, and 2×2 / 4×2 home widgets).
+            Direct verified Android APK installer for **Nudge** (English & தமிழ், opening splash animation, sound effects, Slime Playground, alarms, and 2×2 / 4×2 home widgets).
 
             Download **Nudge-Android.apk** directly on your phone and tap to install (no zip extraction needed).
           files: Nudge-Android.apk
