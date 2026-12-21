@@ -116,11 +116,10 @@ class _OpeningSplashOverlayState extends State<OpeningSplashOverlay>
 
           return Opacity(
             opacity: overlayOpacity,
-            child: Container(
-              width: double.infinity,
-              height: double.infinity,
+            child: Material(
               color: c.bg,
-              child: SafeArea(
+              child: SizedBox.expand(
+                child: SafeArea(
                 child: Transform.scale(
                   scale: contentScale,
                   child: Center(
@@ -216,10 +215,10 @@ class _OpeningSplashOverlayState extends State<OpeningSplashOverlay>
                                     subtitleText,
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.9,
-                                      color: c.inkMuted,
+                                      letterSpacing: 0.8,
+                                      color: c.ink.withValues(alpha: 0.72),
                                     ),
                                   ),
                                   const SizedBox(height: 14),
@@ -255,6 +254,7 @@ class _OpeningSplashOverlayState extends State<OpeningSplashOverlay>
                     ),
                   ),
                 ),
+              ),
               ),
             ),
           );
