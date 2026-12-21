@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main, master ]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,7 +23,19 @@ jobs:
       - run: flutter pub get
       - run: flutter test
       - run: flutter build apk --release
+      - run: cp build/app/outputs/flutter-apk/app-release.apk Nudge-Android.apk
       - uses: actions/upload-artifact@v4
         with:
           name: nudge-android-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: Nudge-Android.apk
+      - name: Publish Direct APK Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Nudge Android APK (Build #${{ github.run_number }})
+          body: |
+            Direct Android APK installer for **Nudge** (English & தமிழ், opening splash animation, sound effects, Slime Playground, alarms, and 2×2 / 4×2 home widgets).
+
+            Download **Nudge-Android.apk** directly on your phone and tap to install (no zip extraction needed).
+          files: Nudge-Android.apk
+          make_latest: true
