@@ -83,7 +83,17 @@ void main() {
     await tester.pumpWidget(NudgeApp(controller: controller));
     await tester.pump();
 
-    // First-launch Language Picker shown first
+    // Opening splash animation plays first on startup
+    expect(find.byKey(const ValueKey('opening_splash_overlay')), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.byKey(const ValueKey('opening_splash_overlay')), findsOneWidget);
+
+    // After ~1.8s it fades out cleanly and reveals the Language Picker
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('opening_splash_overlay')), findsNothing);
+
+    // First-launch Language Picker shown next
     expect(find.byKey(const ValueKey('lang_pick_ta')), findsOneWidget);
     expect(find.byKey(const ValueKey('lang_pick_en')), findsOneWidget);
 
